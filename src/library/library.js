@@ -16,11 +16,11 @@ import {
   trashFile,
   writeNewFile,
 } from '../lib/vaultfs.js';
-import { buildIndex, filterNotes, sortNotes, formatDate, domainOf, obsidianUri, findByUrl, BASE_TAG } from '../lib/notes.js';
+import { buildIndex, filterNotes, sortNotes, formatDate, domainOf, obsidianUri, findByUrl, BASE_TAG, tagsFromText } from '../lib/notes.js';
 import { createNoteText, filenameBase } from '../lib/markdown.js';
 import { faviconSources, faviconLetter } from '../lib/favicon.js';
 import { dirOf, baseOf, isUnder, remapPath, dropDestination } from '../lib/paths.js';
-import { isSavableUrl, savePrefill, captureActiveTab } from '../lib/capture.js';
+import { isSavableUrl, savePrefill, captureActiveTab, fetchPageMeta } from '../lib/capture.js';
 import { isTabView } from '../lib/view.js';
 import {
   h,
@@ -28,8 +28,7 @@ import {
   toast,
   faviconUrl,
   createTagInput,
-  collectionOptions,
-  filterCollectionOptions,
+  createCollectionPicker,
   isPastTop,
   openLibraryTab,
 } from '../lib/ui.js';
@@ -636,88 +635,19 @@ function renderDetailView(note) {
   setDetailStatus(null);
 }
 
-const collectionPickerState = { active: -1 };
+const detailCollection = createCollectionPicker({
+  root: el('detail-collection-picker'),
+  input: el('detail-collection'),
+  getIndex: () => state.index,
+  label: 'Collection',
+});
 
-function paintCollectionOptions(items) {
-  items.forEach((item, index) => item.classList.toggle('is-active', index === collectionPickerState.active));
-  const active = items[collectionPickerState.active];
-  const search = el('detail-collection-search');
-  if (active) {
-    search.setAttribute('aria-activedescendant', active.id);
-    // Scroll only the list: scrolling the dialog here would push the search
-    // field out of view.
-    const list = active.closest('.collection-list');
-    if (list) {
-      const listBox = list.getBoundingClientRect();
-      const box = active.getBoundingClientRect();
-      if (box.top < listBox.top) list.scrollTop -= listBox.top - box.top;
-      else if (box.bottom > listBox.bottom) list.scrollTop += box.bottom - listBox.bottom;
-    }
-  } else {
-    search.removeAttribute('aria-activedescendant');
-  }
-}
-
-function renderCollectionOptions(query = '') {
-  const selected = el('detail-collection').value;
-  const options = filterCollectionOptions(collectionOptions(state.index), query);
-  const list = el('detail-collection-list');
-  const items = options.map((option, index) => h('li', { role: 'none' },
-    h('button', {
-      type: 'button',
-      id: `collection-option-${index}`,
-      className: 'collection-option',
-      role: 'option',
-      tabindex: '-1',
-      'aria-selected': option.value === selected ? 'true' : 'false',
-      dataset: { value: option.value },
-      text: option.label,
-      onclick: () => {
-        setCollection(option.value);
-        el('detail-collection-trigger').focus();
-      },
-      onmouseenter: () => {
-        collectionPickerState.active = index;
-        paintCollectionOptions([...list.querySelectorAll('[role="option"]')]);
-      },
-    }),
-  ));
-  list.replaceChildren(...items);
-  el('detail-collection-empty').hidden = options.length > 0;
-  const buttons = [...list.querySelectorAll('[role="option"]')];
-  const current = buttons.findIndex((item) => item.getAttribute('aria-selected') === 'true');
-  collectionPickerState.active = buttons.length === 0 ? -1 : Math.max(0, current);
-  paintCollectionOptions(buttons);
-}
-
-function openCollectionMenu() {
-  const search = el('detail-collection-search');
-  el('detail-collection-menu').hidden = false;
-  el('detail-collection-trigger').setAttribute('aria-expanded', 'true');
-  search.value = '';
-  search.setAttribute('aria-expanded', 'true');
-  renderCollectionOptions('');
-  search.focus();
-  el('detail-collection-menu').scrollIntoView({ block: 'nearest' });
-}
-
-function closeCollectionMenu() {
-  el('detail-collection-menu').hidden = true;
-  el('detail-collection-trigger').setAttribute('aria-expanded', 'false');
-  el('detail-collection-search').setAttribute('aria-expanded', 'false');
-  collectionPickerState.active = -1;
-}
-
-// The picker is the only place a collection is chosen, so the hidden input
-// always holds a path the vault knows. An unknown/deleted folder falls back to
-// Unfiled rather than creating a stray directory on save.
-function setCollection(value) {
-  const options = collectionOptions(state.index);
-  const match = options.find((option) => option.value === value) ?? options[0];
-  el('detail-collection').value = match?.value ?? '';
-  el('detail-collection-value').textContent = match?.label ?? 'Unfiled';
-  closeCollectionMenu();
-}
+const quickAddCollection = createCollectionPicker({
+  root: el('quick-add-collection-picker'),
+  input: el('quick-add-collection'),
+  getIndex: () => state.index,
+  label: 'Collection',
+});
 
 function renderDetailEdit(note) {
   el('detail-view').hidden = true;
@@ -747,7 +677,7 @@ function renderDetailEdit(note) {
     cover.removeAttribute('src');
   }
 
-  setCollection(
+  detailCollection.setValue(
     state.mode === 'edit'
       ? (note?.dir ?? '')
       : (state.prefill?.collection ?? (state.collection !== '' ? state.collection : '')),
@@ -786,19 +716,6 @@ function openCreate(prefill = null) {
   renderDetailEdit(null);
 }
 
-// Quick save: the page is already captured, so only the name and the
-// collection are asked for before writing it.
-function openQuickSave(prefill) {
-  state.mode = 'quick';
-  state.prefill = prefill;
-  state.captured = { image: prefill.image, favicon: prefill.favicon };
-  state.saveAnyway = false;
-  state.currentNote = null;
-  el('detail').showModal();
-  state.dialogOpen = true;
-  renderDetailEdit(null);
-}
-
 async function ensureIndex() {
   if (!state.index) await refresh();
 }
@@ -820,6 +737,183 @@ async function onSavePage() {
     lastCollection: state.settings?.lastCollection ?? '',
     selectedCollection: state.collection,
   }));
+}
+
+// --- Quick add: paste a link, fetch it, save it ---
+let quickAddOpen = false;
+let quickAddManual = false;
+let quickAddBusy = false;
+
+async function activeTabUrl() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab?.url && isSavableUrl(tab.url) ? tab.url : '';
+  } catch {
+    return '';
+  }
+}
+
+function setQuickAddStatus(message, isError = false) {
+  const status = el('quick-add-status');
+  status.textContent = message || '';
+  if (isError) status.dataset.error = 'true';
+  else delete status.dataset.error;
+}
+
+function titleFromUrl(url) {
+  try {
+    const parsed = new URL(url);
+    const last = parsed.pathname.split('/').filter(Boolean).pop() || parsed.hostname;
+    try {
+      return decodeURIComponent(last).replace(/[-_]+/g, ' ');
+    } catch {
+      return last.replace(/[-_]+/g, ' ');
+    }
+  } catch {
+    return url;
+  }
+}
+
+function normalizeHttpUrl(value) {
+  const text = String(value ?? '').trim();
+  if (text === '') return '';
+  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
+  return isSavableUrl(candidate) ? candidate : '';
+}
+
+function resetQuickAdd() {
+  el('quick-add-url').value = '';
+  el('quick-add-title').value = '';
+  el('quick-add-description').value = '';
+  el('quick-add-manual').hidden = true;
+  el('quick-add-submit').textContent = 'Add';
+  el('quick-add-submit').disabled = false;
+  quickAddManual = false;
+  quickAddBusy = false;
+  setQuickAddStatus('');
+}
+
+async function openQuickAdd() {
+  quickAddOpen = true;
+  el('quick-add').hidden = false;
+  resetQuickAdd();
+  quickAddCollection.setValue(state.collection || state.settings?.lastCollection || '');
+  const current = await activeTabUrl();
+  if (current !== '') el('quick-add-url').value = current;
+  if (!state.index) {
+    await ensureIndex();
+    quickAddCollection.setValue(state.collection || state.settings?.lastCollection || '');
+  }
+  el('quick-add-url').focus();
+  el('quick-add-url').select();
+}
+
+function closeQuickAdd() {
+  quickAddOpen = false;
+  el('quick-add').hidden = true;
+  quickAddCollection.close();
+}
+
+function toggleQuickAdd() {
+  if (quickAddOpen) closeQuickAdd();
+  else openQuickAdd();
+}
+
+function enterQuickAddManual(url, message) {
+  quickAddManual = true;
+  el('quick-add-manual').hidden = false;
+  if (el('quick-add-title').value.trim() === '') el('quick-add-title').value = titleFromUrl(url);
+  el('quick-add-submit').textContent = 'Save';
+  setQuickAddStatus(message, true);
+  el('quick-add-title').focus();
+}
+
+async function onQuickAddSubmit(event) {
+  event.preventDefault();
+  if (quickAddBusy) return;
+
+  const url = normalizeHttpUrl(el('quick-add-url').value);
+  if (url === '') {
+    setQuickAddStatus('Enter a valid http(s) link.', true);
+    el('quick-add-url').focus();
+    return;
+  }
+
+  await ensureIndex();
+  if (!state.index) {
+    setQuickAddStatus('Reconnect the vault folder first.', true);
+    return;
+  }
+  const duplicate = findByUrl(state.index, url);
+  if (duplicate) {
+    setQuickAddStatus(`Already saved in ${duplicate.dir || 'Unfiled'}.`, true);
+    return;
+  }
+
+  const dir = quickAddCollection.value();
+  quickAddBusy = true;
+  el('quick-add-submit').disabled = true;
+  el('quick-add-submit').textContent = quickAddManual ? 'Saving...' : 'Adding...';
+  setQuickAddStatus(quickAddManual ? 'Saving...' : 'Fetching title, description and cover...');
+
+  let meta = null;
+  if (!quickAddManual) {
+    try {
+      // Re-read the active tab now: it may have changed since the panel
+      // opened, and capturing would otherwise save the wrong page.
+      const current = await activeTabUrl();
+      if (current !== '' && current === url) {
+        try {
+          meta = await captureActiveTab();
+        } catch {
+          meta = await fetchPageMeta(url);
+        }
+      } else {
+        meta = await fetchPageMeta(url);
+      }
+    } catch {
+      quickAddBusy = false;
+      el('quick-add-submit').disabled = false;
+      enterQuickAddManual(url, 'Could not reach the page. Check the title, then press Save.');
+      return;
+    }
+  }
+
+  const title = quickAddManual
+    ? (el('quick-add-title').value.trim() || titleFromUrl(url))
+    : (meta?.title || titleFromUrl(url));
+  const description = quickAddManual ? el('quick-add-description').value.trim() : (meta?.description ?? '');
+  const finalUrl = meta?.url && isSavableUrl(meta.url) ? meta.url : url;
+  const image = quickAddManual ? '' : (meta?.image ?? '');
+  const favicon = quickAddManual ? '' : (meta?.favicon ?? '');
+  const tags = [BASE_TAG, ...tagsFromText(description)];
+
+  try {
+    await writeNewFile(
+      dir,
+      filenameBase(title, domainOf(finalUrl)),
+      createNoteText({
+        title,
+        url: finalUrl,
+        created: todayIso(),
+        description,
+        image,
+        favicon,
+        tags,
+      }),
+    );
+    state.settings = await saveSettings({ lastCollection: dir });
+    notifyChanged();
+    closeQuickAdd();
+    await refresh();
+    toast('Saved', 'success');
+  } catch (error) {
+    quickAddBusy = false;
+    el('quick-add-submit').disabled = false;
+    el('quick-add-submit').textContent = quickAddManual ? 'Save' : 'Add';
+    setQuickAddStatus(messageFor(error), true);
+    if (error?.code === 'needs-permission') showReconnect();
+  }
 }
 
 function showDuplicate(existing) {
@@ -1027,28 +1121,14 @@ async function onDetailSubmit(event) {
 }
 
 function wireDetail() {
-  el('new-bookmark').addEventListener('click', async () => {
-    const button = el('new-bookmark');
-    button.disabled = true;
-    try {
-      let meta;
-      try {
-        meta = await captureActiveTab();
-      } catch {
-        toast("This page can't be saved.", 'error');
-        return;
-      }
-      await ensureIndex();
-      if (!state.index) {
-        toast('Reconnect the vault folder first.', 'error');
-        return;
-      }
-      openQuickSave(savePrefill(meta, {
-        lastCollection: state.settings?.lastCollection ?? '',
-        selectedCollection: state.collection,
-      }));
-    } finally {
-      button.disabled = false;
+  el('new-bookmark').addEventListener('click', toggleQuickAdd);
+  el('quick-add').addEventListener('submit', onQuickAddSubmit);
+  el('quick-add-cancel').addEventListener('click', closeQuickAdd);
+  el('quick-add-cancel').append(icon('close'));
+  el('quick-add-url').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeQuickAdd();
     }
   });
   el('new-blank').addEventListener('click', async () => {
@@ -1056,57 +1136,6 @@ function wireDetail() {
     openCreate();
   });
   el('detail-form').addEventListener('submit', onDetailSubmit);
-
-  const collectionChevron = icon('chevron-down');
-  collectionChevron.classList.add('collection-chevron');
-  collectionChevron.setAttribute('aria-hidden', 'true');
-  el('detail-collection-trigger').append(collectionChevron);
-
-  el('detail-collection-trigger').addEventListener('click', () => {
-    if (el('detail-collection-menu').hidden) openCollectionMenu();
-    else {
-      closeCollectionMenu();
-      el('detail-collection-trigger').focus();
-    }
-  });
-  el('detail-collection-trigger').addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      openCollectionMenu();
-    }
-  });
-  el('detail-collection-search').addEventListener('input', () => {
-    renderCollectionOptions(el('detail-collection-search').value);
-  });
-  el('detail-collection-search').addEventListener('keydown', (event) => {
-    const items = [...el('detail-collection-list').querySelectorAll('[role="option"]')];
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (items.length === 0) return;
-      const step = event.key === 'ArrowDown' ? 1 : -1;
-      collectionPickerState.active = (collectionPickerState.active + step + items.length) % items.length;
-      paintCollectionOptions(items);
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      const item = items[collectionPickerState.active] ?? items[0];
-      if (item) {
-        setCollection(item.dataset.value);
-        el('detail-collection-trigger').focus();
-      }
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      closeCollectionMenu();
-      el('detail-collection-trigger').focus();
-    } else if (event.key === 'Tab') {
-      closeCollectionMenu();
-    }
-  });
-  document.addEventListener('pointerdown', (event) => {
-    if (el('detail-collection-menu').hidden) return;
-    if (el('detail-collection-picker').contains(event.target)) return;
-    closeCollectionMenu();
-  });
-
   el('detail-cancel').addEventListener('click', () => {
     if (state.mode === 'create' || state.mode === 'save' || state.mode === 'quick') closeDetail();
     else {
@@ -1134,7 +1163,7 @@ function wireDetail() {
   el('detail-move').addEventListener('click', () => {
     state.mode = 'edit';
     renderDetailEdit(state.currentNote);
-    openCollectionMenu();
+    detailCollection.open();
   });
   el('detail-delete').addEventListener('click', () => {
     if (state.currentNote) deleteNote(state.currentNote);
@@ -1492,7 +1521,6 @@ async function init() {
   if (tabView) el('expand').hidden = true;
   if (tabView) {
     el('save-page').hidden = true;
-    el('new-bookmark').hidden = true;
   }
   else el('save-page').addEventListener('click', onSavePage);
   el('open-settings').addEventListener('click', () => {

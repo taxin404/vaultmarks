@@ -33,9 +33,26 @@
       <main class="main">
         <div class="main-toolbar">
           <input id="search" type="search" placeholder="Search bookmarks..." autocomplete="off" spellcheck="false">
-          <button id="new-bookmark" class="icon-button" type="button" title="Quick save this page" aria-label="Quick save this page"></button>
+          <button id="new-bookmark" class="icon-button" type="button" title="Add a bookmark from a link" aria-label="Add a bookmark from a link"></button>
           <button id="save-page" class="primary" type="button">Save page</button>
         </div>
+        <form id="quick-add" class="quick-add" hidden>
+          <div class="quick-add-row">
+            <input id="quick-add-url" class="quick-add-url" type="url" placeholder="Paste a link and press Enter" autocomplete="off" spellcheck="false" aria-label="Link to add">
+            <button id="quick-add-submit" class="primary" type="submit">Add</button>
+            <button id="quick-add-cancel" class="icon-button" type="button" title="Close" aria-label="Close the add panel"></button>
+          </div>
+          <div class="quick-add-destination">
+            <span class="field-label">Collection</span>
+            <div class="collection-picker" id="quick-add-collection-picker"></div>
+            <input id="quick-add-collection" type="hidden">
+          </div>
+          <div id="quick-add-manual" class="quick-add-manual" hidden>
+            <input id="quick-add-title" type="text" placeholder="Title" autocomplete="off" spellcheck="false" aria-label="Title">
+            <input id="quick-add-description" type="text" placeholder="Description (optional)" autocomplete="off" spellcheck="false" aria-label="Description">
+          </div>
+          <div id="quick-add-status" class="quick-add-status" role="status" aria-live="polite"></div>
+        </form>
         <div id="reconnect" class="banner" hidden>
           <span id="reconnect-message">Vaultmarks needs access to your vault folder again.</span>
           <button id="reconnect-folder" class="primary" type="button">Reconnect folder</button>
@@ -105,18 +122,9 @@
           <input id="detail-tag-input" class="tag-input" type="text" placeholder="Add a tag..." autocomplete="off" spellcheck="false">
         </div>
         <div class="field" id="field-collection">
-          <span class="field-label" id="detail-collection-field-label">Collection</span>
-          <div class="collection-picker" id="detail-collection-picker">
-            <button id="detail-collection-trigger" class="collection-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="detail-collection-menu" aria-labelledby="detail-collection-field-label detail-collection-value">
-              <span id="detail-collection-value">Unfiled</span>
-            </button>
-            <div id="detail-collection-menu" class="collection-menu" hidden>
-              <input id="detail-collection-search" type="search" placeholder="Search collections..." autocomplete="off" spellcheck="false" aria-label="Search collections" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="detail-collection-list">
-              <ul id="detail-collection-list" class="collection-list" role="listbox" aria-label="Collections"></ul>
-              <p id="detail-collection-empty" class="collection-empty" hidden>No collections match.</p>
-            </div>
-            <input id="detail-collection" type="hidden">
-          </div>
+          <span class="field-label">Collection</span>
+          <div class="collection-picker" id="detail-collection-picker"></div>
+          <input id="detail-collection" type="hidden">
         </div>
         <div id="detail-form-status" class="dialog-status" role="status" aria-live="polite"></div>
         <div class="actions">

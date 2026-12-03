@@ -172,6 +172,67 @@ button.danger:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
+.quick-add {
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.quick-add-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick-add-url {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.quick-add input[type="url"],
+.quick-add input[type="text"],
+.quick-add input[type="search"],
+.quick-add textarea {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+
+.quick-add input:focus,
+.quick-add textarea:focus {
+  outline: 2px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.quick-add-destination {
+  margin-top: 8px;
+}
+
+.quick-add-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.quick-add-status {
+  min-height: 1em;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.quick-add-status[data-error="true"] {
+  color: var(--danger);
+}
+
 .sidebar-heading {
   display: flex;
   align-items: center;
@@ -734,6 +795,13 @@ body.scanning .wordmark::after {
 
 .collection-trigger:hover {
   border-color: var(--accent);
+}
+
+.collection-trigger-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .collection-trigger:focus-visible {

@@ -404,3 +404,168 @@ export function filterCollectionOptions(options, query) {
   if (needle === '') return options;
   return options.filter((option) => option.label.toLowerCase().includes(needle));
 }
+
+// A click-to-open Collection picker: trigger, search box at the top of the
+// menu, list underneath. Used by the detail form and the quick-add panel.
+export function createCollectionPicker({ root, input, getIndex, label = 'Collection' }) {
+  let active = -1;
+  let open = false;
+  const optionId = (index) => `${input.id || 'collection'}-option-${index}`;
+
+  const valueLabel = h('span', { className: 'collection-trigger-label' });
+  const chevron = icon('chevron-down');
+  chevron.classList.add('collection-chevron');
+  chevron.setAttribute('aria-hidden', 'true');
+  const trigger = h(
+    'button',
+    {
+      type: 'button',
+      className: 'collection-trigger',
+      'aria-haspopup': 'listbox',
+      'aria-expanded': 'false',
+      'aria-label': label,
+    },
+    valueLabel,
+    chevron,
+  );
+
+  const search = h('input', {
+    type: 'search',
+    className: 'collection-search',
+    placeholder: 'Search collections...',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    'aria-label': 'Search collections',
+    role: 'combobox',
+    'aria-autocomplete': 'list',
+    'aria-expanded': 'false',
+  });
+  const list = h('ul', { className: 'collection-list', role: 'listbox', 'aria-label': 'Collections' });
+  const empty = h('p', { className: 'collection-empty', text: 'No collections match.', hidden: true });
+  const menu = h('div', { className: 'collection-menu', hidden: true }, search, list, empty);
+  root.replaceChildren(trigger, menu);
+
+  const paint = (items) => {
+    items.forEach((item, index) => item.classList.toggle('is-active', index === active));
+    const current = items[active];
+    if (current) {
+      search.setAttribute('aria-activedescendant', current.id);
+      // Scroll only the list: scrolling the dialog would hide the search.
+      const listBox = list.getBoundingClientRect();
+      const box = current.getBoundingClientRect();
+      if (box.top < listBox.top) list.scrollTop -= listBox.top - box.top;
+      else if (box.bottom > listBox.bottom) list.scrollTop += box.bottom - listBox.bottom;
+    } else {
+      search.removeAttribute('aria-activedescendant');
+    }
+  };
+
+  const render = (query = '') => {
+    const selected = input.value;
+    const options = filterCollectionOptions(collectionOptions(getIndex()), query);
+    const items = options.map((option, index) => h('li', { role: 'none' },
+      h('button', {
+        type: 'button',
+        id: optionId(index),
+        className: 'collection-option',
+        role: 'option',
+        tabindex: '-1',
+        'aria-selected': option.value === selected ? 'true' : 'false',
+        dataset: { value: option.value },
+        text: option.label,
+        onclick: () => {
+          setValue(option.value);
+          trigger.focus();
+        },
+        onmouseenter: () => {
+          active = index;
+          paint([...list.querySelectorAll('[role="option"]')]);
+        },
+      }),
+    ));
+    list.replaceChildren(...items);
+    empty.hidden = options.length > 0;
+    const buttons = [...list.querySelectorAll('[role="option"]')];
+    const current = buttons.findIndex((item) => item.getAttribute('aria-selected') === 'true');
+    active = buttons.length === 0 ? -1 : Math.max(0, current);
+    paint(buttons);
+  };
+
+  const close = () => {
+    open = false;
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    search.setAttribute('aria-expanded', 'false');
+    active = -1;
+  };
+
+  const setValue = (value) => {
+    const options = collectionOptions(getIndex());
+    const match = options.find((option) => option.value === value) ?? options[0];
+    input.value = match?.value ?? '';
+    valueLabel.textContent = match?.label ?? 'Unfiled';
+    close();
+  };
+
+  const openMenu = () => {
+    open = true;
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    search.value = '';
+    search.setAttribute('aria-expanded', 'true');
+    render('');
+    search.focus();
+    if (typeof menu.scrollIntoView === 'function') menu.scrollIntoView({ block: 'nearest' });
+  };
+
+  trigger.addEventListener('click', () => {
+    if (open) {
+      close();
+      trigger.focus();
+    } else {
+      openMenu();
+    }
+  });
+  trigger.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      openMenu();
+    }
+  });
+  search.addEventListener('input', () => render(search.value));
+  search.addEventListener('keydown', (event) => {
+    const items = [...list.querySelectorAll('[role="option"]')];
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (items.length === 0) return;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      active = (active + step + items.length) % items.length;
+      paint(items);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const item = items[active] ?? items[0];
+      if (item) {
+        setValue(item.dataset.value);
+        trigger.focus();
+      }
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      trigger.focus();
+    } else if (event.key === 'Tab') {
+      close();
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (open && !root.contains(event.target)) close();
+  });
+
+  setValue(input.value || '');
+  return {
+    setValue,
+    value: () => input.value,
+    open: openMenu,
+    close,
+    focus: () => trigger.focus(),
+  };
+}

@@ -41,7 +41,7 @@ Obsidian Sync, git or any backup tool carries it.
   and the bookmark list with search, sorting and keyboard navigation, sized
   for a Chromium popup (780×600). **Save page** captures the page you are on
   (title, URL, description, cover, favicon, tags); the **+** next to the
-  search box saves it in one step.
+  search box opens a quick-add panel for the current page or any pasted link.
 - **Tab** — the expand button opens the same page as a full-width tab; the
   panel and the tab are one codebase and one dataset, so they can never drift.
 - **Obsidian view** — `obsidian/vaultmarks.md` is a ready-made DataviewJS
@@ -137,13 +137,13 @@ Wikipedia, for instance — Vaultmarks falls back to the opening paragraph of th
 article, and only when the page's heading matches its title, so app shells and
 feed pages never donate an unrelated teaser.
 
-**Quick save.** Press **+** next to the search box on a normal web page.
-Vaultmarks captures the page and asks only two things: the collection and the
-name, pre-filled with the page title and selected so you can type over it.
-Press <kbd>Enter</kbd> to write the note; URL, description, cover, favicon,
-the `bookmarks` tag and today's date all come from the page. A duplicate URL is
-refused with *Already saved in ...* and the same **Open** / **Save anyway**
-choices. Clearing the name falls back to the page title.
+**Quick add.** Press **+** next to the search box. An inline panel opens with
+the current tab's URL filled in; press <kbd>Enter</kbd> to fetch and save it.
+Paste any other link to add that page instead. Vaultmarks fills the title,
+description, cover, favicon, the `bookmarks` tag and today's date, saves into
+the collection shown (click it to search), and closes the panel. When the page
+cannot be reached, the panel switches to Title/Description fields so the note
+can still be saved. A duplicate URL is refused with *Already saved in ...*.
 
 **New** (right side of the list header) opens the empty form when you need a
 bookmark that is not the page you are on — paste the URL and fill it in by
@@ -281,10 +281,13 @@ in the first line of the block (`dv.pages('"Bookmarks"')`).
 | Permission | Why |
 | --- | --- |
 | `activeTab` + `scripting` | Read the title, description, image and favicon of the page you are on, only when you press **Save page** in the panel. |
+| `host_permissions` (`http`, `https`) | Fetch a link you paste into **+** so its title, description, cover and favicon can be filled. |
 | `favicon` | Show site icons from Chromium's cache for notes that have no cover. |
 | `storage` | Remember the folder handle and small settings (last collection, store label). |
 
-There are no host permissions and no background service worker.
+There is no background service worker. Host access is used only for a URL you
+paste into the quick-add panel; pages you browse are not collected in the
+background.
 
 ## Storage guarantees
 
@@ -326,7 +329,7 @@ the same license.
 
 | Path | Contents |
 | --- | --- |
-| `manifest.json` | MV3 manifest; no background worker, no host permissions. |
+| `manifest.json` | MV3 manifest; no background worker, host permissions for links pasted into **+**. |
 | `src/library/` | The panel/tab page: HTML, CSS and the UI logic. |
 | `src/lib/` | Note parsing and surgical writing, indexing and search, paths, File System Access, capture. |
 | `icons/` | Toolbar and store icons. |

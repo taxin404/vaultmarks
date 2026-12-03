@@ -58,22 +58,27 @@ Load unpacked from `chrome://extensions` if the flag is not used.
       `WebSite` tagline.
 - [ ] Saving writes the note and it appears in the list immediately (and in an
       open library tab via `vault-changed`).
-- [ ] With `chrome://settings` active, **Save page** and **+** both toast
-      "This page can't be saved." and nothing else changes.
+- [ ] With `chrome://settings` active, **Save page** toasts "This page can't
+      be saved." and nothing else changes; **+** still opens the panel for a
+      pasted link.
 - [ ] Saving the same URL twice says **Already saved in &lt;collection&gt;**
       with **Open** and **Save anyway**; **Save anyway** writes a second note
       (`Name (2).md`).
-- [ ] **+** opens Quick save with the name pre-filled and selected, and the
-      collection defaulting to the last used one; <kbd>Enter</kbd> writes the
-      note there and toasts "Saved".
-- [ ] Typing over the name in Quick save names the file after it; clearing the
-      name falls back to the page title.
-- [ ] Quick save asks for the collection and writes into the one picked; the
-      choice becomes the last-used one.
+- [ ] **+** opens an inline add panel with the current tab URL filled in.
+      Press <kbd>Enter</kbd>: Vaultmarks fetches the page and writes the note
+      into the chosen collection, then toasts "Saved".
+- [ ] Paste a different link into **+** and press <kbd>Enter</kbd>: that page
+      is fetched (title, description, cover and favicon) and saved.
+- [ ] The **+** collection picker opens on click, searches, and keeps the
+      picked collection as the last-used one.
+- [ ] A dead, blocked or non-HTML link switches **+** to Title/Description
+      fields; typing a title and pressing **Save** writes the note without
+      metadata.
 - [ ] **New** opens the empty form and defaults the collection to the selected
       one without changing the last-used one.
-- [ ] The ⤢ button opens the same view as a full tab, where **Save page**, **+**
-      and ⤢ are hidden (New stays) and the sidebar and list fill the window.
+- [ ] The ⤢ button opens the same view as a full tab, where **Save page** and
+      ⤢ are hidden (**+** and New stay) and the sidebar and list fill the
+      window.
 - [ ] The save form's **Save**/**Cancel** can never be clipped: the dialog
       scrolls inside the 600 px panel.
 - [ ] Conflicting note: edit one in Obsidian between loading and saving it from
@@ -158,10 +163,11 @@ Load unpacked from `chrome://extensions` if the flag is not used.
       **Cancel** and <kbd>Esc</kbd> leave the note in place, and **Move to
       trash** puts it in `.vaultmarks-trash`; the file is gone from its old
       location.
-- [ ] **+** (quick save) and **New** both write the exact frontmatter shape
+- [ ] **+** (quick add) and **New** both write the exact frontmatter shape
       (`title`, `url`, `created`, `description`, optional `image` / `favicon`,
       `tags` with `bookmarks`, blank line, cover, description,
-      `[Open original ↗](url)`); quick save fills it from the page you are on.
+      `[Open original ↗](url)`); quick add fills it from the pasted link and
+      falls back to typed fields when the page cannot be reached.
 - [ ] Conflict: open a note in an editor, change one byte, then save from the
       detail panel — the conflict message appears, **Reload** refreshes it,
       and the file on disk is unchanged until you save again.

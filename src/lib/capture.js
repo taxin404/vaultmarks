@@ -689,3 +689,72 @@ export async function captureActiveTab() {
     pageUrl,
   );
 }
+
+// Read metadata from a URL the user pasted. This mirrors a live capture, but
+// works from the fetched HTML: DOM-only extras (X post text, the Facebook post
+// body, GitHub's logged-in About box) are unavailable, so the page's meta and
+// JSON-LD are used instead.
+export function metaFromHtml(html, pageUrl) {
+  const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html');
+  const metaContent = (...selectors) => {
+    for (const selector of selectors) {
+      const node = doc.querySelector(selector);
+      // `.content` decodes HTML entities; getAttribute leaves `&amp;` as is.
+      const value = node?.content ?? node?.getAttribute('content') ?? '';
+      if (String(value).trim() !== '') return String(value);
+    }
+    return '';
+  };
+  const linkHref = (selector) => doc.querySelector(selector)?.getAttribute('href') ?? '';
+  const page = String(pageUrl ?? '');
+
+  const raw = {
+    title: metaContent('meta[property="og:title"]', 'meta[name="twitter:title"]') || doc.title || '',
+    url: page,
+    documentTitle: doc.title || '',
+    ogUrl: metaContent('meta[property="og:url"]'),
+    description: metaContent(
+      'meta[property="og:description"]',
+      'meta[name="description"]',
+      'meta[name="twitter:description"]',
+    ),
+    image: metaContent(
+      'meta[property="og:image"]',
+      'meta[property="og:image:url"]',
+      'meta[name="twitter:image"]',
+      'meta[name="twitter:image:src"]',
+    ),
+    favicon: linkHref('link[rel~="icon"]'),
+    jsonLd: selectJsonLd([...doc.querySelectorAll('script[type="application/ld+json"]')]
+      .map((script) => script.textContent ?? '')),
+    xPost: null,
+    fbPost: null,
+    githubAbout: null,
+  };
+
+  return normalizeMeta(
+    youtubeVideoMeta(siteMeta(structuredMeta(raw, page), page), page),
+    page,
+  );
+}
+
+export async function fetchPageMeta(url, { timeout = 12000 } = {}) {
+  const target = String(url ?? '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await fetch(target, {
+      redirect: 'follow',
+      credentials: 'omit',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const type = response.headers.get('content-type') ?? '';
+    if (!/text\/html|application\/xhtml/i.test(type)) throw new Error('not a web page');
+    const html = await response.text();
+    if (html.trim() === '') throw new Error('empty page');
+    return metaFromHtml(html, isSavableUrl(response.url) ? response.url : target);
+  } finally {
+    clearTimeout(timer);
+  }
+}

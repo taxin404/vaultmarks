@@ -21,8 +21,10 @@ test('library has no inline script or handlers and the wiring ids exist', async 
     'new-bookmark', 'new-blank', 'settings', 'detail',
     'sort', 'tag-filter', 'confirm', 'confirm-heading', 'confirm-message', 'confirm-yes', 'confirm-no',
     'detail-title', 'detail-url', 'detail-description', 'detail-tags', 'detail-collection',
-    'detail-collection-search', 'detail-collection-trigger', 'detail-collection-menu',
-    'detail-collection-list', 'detail-collection-value',
+    'detail-collection-picker',
+    'quick-add', 'quick-add-url', 'quick-add-submit', 'quick-add-cancel',
+    'quick-add-collection', 'quick-add-collection-picker', 'quick-add-manual',
+    'quick-add-title', 'quick-add-description', 'quick-add-status',
     'field-title', 'field-url', 'field-description', 'field-tags', 'detail-form-note',
     'detail-save', 'detail-cancel', 'detail-open', 'detail-edit', 'detail-delete',
   ]) {
@@ -30,17 +32,29 @@ test('library has no inline script or handlers and the wiring ids exist', async 
   }
 });
 
-test('the collection field opens a searchable dropdown', async () => {
+test('collection pickers are click-to-open, with search at the top', async () => {
+  const ui = await read('src/lib/ui.js');
+  assert.match(ui, /export function createCollectionPicker/);
+  assert.match(ui, /className: 'collection-trigger'/);
+  assert.match(ui, /className: 'collection-menu'/);
+  assert.match(ui, /search\.focus\(\)/);
+  assert.match(ui, /aria-activedescendant/);
+  assert.match(ui, /function filterCollectionOptions/);
+
   const js = await read('src/library/library.js');
-  assert.match(js, /function openCollectionMenu\(\)/);
-  assert.match(js, /function renderCollectionOptions\(query = ''\)/);
-  assert.match(js, /const search = el\('detail-collection-search'\);/);
-  assert.match(js, /search\.focus\(\);/);
-  assert.match(js, /collectionPickerState\.active/);
-  assert.match(js, /aria-activedescendant/);
-  assert.match(js, /function setCollection\(value\)/);
-  assert.match(js, /detail-collection-trigger'\)\.addEventListener\('click'/);
-  assert.match(js, /detail-collection-search'\)\.addEventListener\('input'/);
+  assert.match(js, /createCollectionPicker\(\{\s*root: el\('detail-collection-picker'\)/s);
+  assert.match(js, /createCollectionPicker\(\{\s*root: el\('quick-add-collection-picker'\)/s);
+});
+
+test('the + opens a paste-a-link add panel with manual fallback', async () => {
+  const js = await read('src/library/library.js');
+  assert.match(js, /function toggleQuickAdd\(\)/);
+  assert.match(js, /async function onQuickAddSubmit\(event\)/);
+  assert.match(js, /await fetchPageMeta\(url\)/);
+  assert.match(js, /await captureActiveTab\(\)/);
+  assert.match(js, /function enterQuickAddManual\(url, message\)/);
+  assert.match(js, /await writeNewFile\(/);
+  assert.match(js, /new-bookmark'\)\.addEventListener\('click', toggleQuickAdd\)/);
 });
 
 test('the library page is the panel by default and has the panel wiring', async () => {

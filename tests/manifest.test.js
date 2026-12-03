@@ -8,7 +8,7 @@ const manifest = JSON.parse(await readFile(new URL('manifest.json', root), 'utf8
 test('manifest is MV3 with exactly the approved permissions and no worker', () => {
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'favicon', 'storage']);
-  assert.equal(manifest.host_permissions, undefined);
+  assert.deepEqual(manifest.host_permissions, ['http://*/*', 'https://*/*']);
   assert.equal(manifest.background, undefined);
 });
 
