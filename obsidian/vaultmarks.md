@@ -1117,23 +1117,34 @@ const newUrlInput = creatorRow.createEl("input", {
     }
 });
 
-const folderSelect = creatorRow.createEl("select", {
+const folderOptionsId = "bv-folder-options";
+const folderSelect = creatorRow.createEl("input", {
     cls: "bv-add-select",
     attr: {
-        style: `flex: 0 1 auto; min-width: 150px; max-width: 220px; height: 36px; box-sizing: border-box; padding: 0 30px 0 10px; border-radius: 8px; border: 1px solid ${COLORS.border}; background-color: ${COLORS.leftPanelBg}; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNhNzhiZmEiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJtNiA5IDYgNiA2LTYiLz48L3N2Zz4="); background-repeat: no-repeat; background-position: right 9px center; appearance: none; -webkit-appearance: none; color: ${COLORS.description}; font-size: 0.9em; font-family: inherit;`,
-        title: "Collection for the new bookmark"
+        type: "text",
+        list: folderOptionsId,
+        autocomplete: "off",
+        spellcheck: "false",
+        placeholder: "Bookmarks (root) - search",
+        style: `flex: 0 1 auto; min-width: 170px; max-width: 230px; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: ${COLORS.leftPanelBg}; color: ${COLORS.description}; font-size: 0.9em; font-family: inherit;`,
+        title: "Collection for the new bookmark; empty means Bookmarks root. Type to search."
     }
 });
+
+const folderList = creatorRow.createEl("datalist", { attr: { id: folderOptionsId } });
 
 const folderSet = new Set(["Bookmarks"]);
 for (const page of pages) {
     if (page.file && page.file.folder) folderSet.add(page.file.folder);
 }
+
+// The datalist value is what the user sees and types, so it uses the short
+// folder name; folderLabels maps it back to the full vault path.
+const folderLabels = new Map();
 for (const folder of Array.from(folderSet).sort((a, b) => a.localeCompare(b))) {
-    folderSelect.createEl("option", {
-        text: folder === "Bookmarks" ? "Bookmarks (root)" : folder.replace(/^Bookmarks\//, ""),
-        attr: { value: folder }
-    });
+    const label = folder === "Bookmarks" ? "Bookmarks (root)" : folder.replace(/^Bookmarks\//, "");
+    folderLabels.set(label, folder);
+    folderList.createEl("option", { attr: { value: label } });
 }
 
 const createBtn = creatorRow.createEl("button", {
@@ -1224,8 +1235,22 @@ function enterManualMode(url, message) {
     newTitleInput.focus();
 }
 
-async function finishCreate(meta) {
-    const folder = folderSelect.value || "Bookmarks";
+// The folder field is a searchable datalist: accept the short label, the full
+// vault path, or an empty value for the vault root, but never save into a
+// folder that does not exist.
+function selectedFolder() {
+    const typed = folderSelect.value.trim();
+    if (typed === "") return "Bookmarks";
+    if (folderLabels.has(typed)) return folderLabels.get(typed);
+    if (folderSet.has(typed)) return typed;
+    const lower = typed.toLowerCase();
+    for (const [label, folder] of folderLabels) {
+        if (label.toLowerCase() === lower) return folder;
+    }
+    return "";
+}
+
+async function finishCreate(meta, folder) {
     creating = true;
     createBtn.setText("Saving…");
     try {
@@ -1247,6 +1272,13 @@ async function finishCreate(meta) {
 async function submitNewBookmark() {
     if (creating) return;
 
+    const folder = selectedFolder();
+    if (folder === "") {
+        setCreateStatus(`Pick a folder from the list: “${folderSelect.value.trim()}” is not one.`, true);
+        folderSelect.focus();
+        return;
+    }
+
     if (manualMode) {
         const url = normalizeUrl(newUrlInput.value.trim()) || pendingUrl;
         if (!url) {
@@ -1265,7 +1297,7 @@ async function submitNewBookmark() {
             image: "",
             favicon: "",
             pending: true
-        });
+        }, folder);
         return;
     }
 
@@ -1300,7 +1332,7 @@ async function submitNewBookmark() {
     try {
         const meta = await withTimeout(fetchPageMeta(url), 12000);
         if (requestId !== createRequestId) return;
-        await finishCreate({ url, ...meta });
+        await finishCreate({ url, ...meta }, folder);
     } catch (e) {
         if (requestId !== createRequestId) return;
         creating = false;

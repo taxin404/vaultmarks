@@ -150,6 +150,43 @@ test('a card can refresh its own metadata and a new note renders immediately', (
   assert.match(viewer, /openFolders\.has\(path\)/);
 });
 
+test('the quick-add folder picker is searchable and validated', () => {
+  assert.match(viewer, /const folderOptionsId = "bv-folder-options";/);
+  assert.match(viewer, /list: folderOptionsId/);
+  assert.match(viewer, /const folderList = creatorRow\.createEl\("datalist"/);
+  assert.match(viewer, /folderLabels\.set\(label, folder\)/);
+  assert.match(viewer, /function selectedFolder\(\)/);
+  assert.match(viewer, /Pick a folder from the list/);
+  assert.match(viewer, /await finishCreate\(\{ url, \.\.\.meta \}, folder\)/);
+});
+
+test('the quick-add folder field resolves labels, paths and the root', () => {
+  const resolve = (value) => new Function(
+    'folderSelect', 'folderLabels', 'folderSet',
+    `${extractFunction(viewer, 'selectedFolder')}
+     return selectedFolder();`,
+  )(
+    { value },
+    new Map([
+      ['Bookmarks (root)', 'Bookmarks'],
+      ['Development/Tools & Resources', 'Bookmarks/Development/Tools & Resources'],
+      ['Music', 'Bookmarks/Entertainment/Music'],
+    ]),
+    new Set([
+      'Bookmarks',
+      'Bookmarks/Development/Tools & Resources',
+      'Bookmarks/Entertainment/Music',
+    ]),
+  );
+
+  assert.equal(resolve('Bookmarks (root)'), 'Bookmarks');
+  assert.equal(resolve('Development/Tools & Resources'), 'Bookmarks/Development/Tools & Resources');
+  assert.equal(resolve('Bookmarks/Entertainment/Music'), 'Bookmarks/Entertainment/Music');
+  assert.equal(resolve('music'), 'Bookmarks/Entertainment/Music');
+  assert.equal(resolve('   '), 'Bookmarks');
+  assert.equal(resolve('Not a folder'), '');
+});
+
 test('folders build their cards on first open, not up front', () => {
   assert.match(viewer, /const fill = \(\) => \{/);
   assert.match(viewer, /if \(body\.__bvFilled\) return;/);

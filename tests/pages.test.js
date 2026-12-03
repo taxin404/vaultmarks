@@ -21,6 +21,7 @@ test('library has no inline script or handlers and the wiring ids exist', async 
     'new-bookmark', 'new-blank', 'settings', 'detail',
     'sort', 'tag-filter', 'confirm', 'confirm-heading', 'confirm-message', 'confirm-yes', 'confirm-no',
     'detail-title', 'detail-url', 'detail-description', 'detail-tags', 'detail-collection',
+    'detail-collection-search',
     'field-title', 'field-url', 'field-description', 'field-tags', 'detail-form-note',
     'detail-save', 'detail-cancel', 'detail-open', 'detail-edit', 'detail-delete',
   ]) {

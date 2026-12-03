@@ -105,7 +105,9 @@ grant is remembered. A flat vault needs no action.
 **Save page.** On a normal web page, click the toolbar icon and press
 **Save page**. The title, description and cover are pre-filled, and the
 collection defaults to the last one you used; adjust them, add tags and pick a
-collection, then press **Save**. If the URL is already saved, Vaultmarks says
+collection, then press **Save**. The Collection field has a search box for long
+lists: typing narrows the choices but never changes the current selection until
+you pick another one. If the URL is already saved, Vaultmarks says
 where it lives and offers **Open** or **Save anyway**. The note then appears in
 the list, and its detail view offers **Open in Obsidian**.
 
@@ -259,7 +261,9 @@ What it does:
   description or cover you already wrote is never replaced, and the card
   updates as soon as the note is saved.
 - **Fast add** — `+` next to the search box: paste a link, pick a collection
-  and press <kbd>Enter</kbd>. The page fetches title, description, cover and
+  and press <kbd>Enter</kbd>. The folder field is searchable (type a name and
+  choose it from the list); leaving it empty saves to the `Bookmarks` root.
+  The page fetches title, description, cover and
   favicon through Obsidian's `requestUrl` and writes a note in the format
   above. Duplicate URLs are detected; when a page cannot be reached
   (offline or blocked) it switches to a small Title/Description form so the

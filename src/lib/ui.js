@@ -396,9 +396,28 @@ export function collectionOptions(index) {
   return options;
 }
 
-export function fillCollectionSelect(select, index, selected = '') {
-  select.replaceChildren(...collectionOptions(index).map((option) => h('option', { value: option.value, text: option.label })));
-  const values = new Set([...select.options].map((option) => option.value));
-  select.value = values.has(selected) ? selected : '';
+// The Collection picker doubles as a search field. Matching is
+// case-insensitive and works on the full path, so "tools" finds
+// "Development/Tools & Resources".
+export function filterCollectionOptions(options, query) {
+  const needle = String(query ?? '').trim().toLowerCase();
+  if (needle === '') return options;
+  return options.filter((option) => option.label.toLowerCase().includes(needle));
+}
+
+// Keep the current choice visible while a search is filtering the rest out:
+// typing must never silently change which collection the note is saved to.
+export function visibleCollectionOptions(options, selected = '', query = '') {
+  const matches = filterCollectionOptions(options, query);
+  const matched = new Set(matches.map((option) => option.value));
+  const current = options.find((option) => option.value === selected);
+  return current && !matched.has(current.value) ? [current, ...matches] : matches;
+}
+
+export function fillCollectionSelect(select, index, selected = '', query = '') {
+  const options = visibleCollectionOptions(collectionOptions(index), selected, query);
+  select.replaceChildren(...options.map((option) => h('option', { value: option.value, text: option.label })));
+  const values = new Set(options.map((option) => option.value));
+  select.value = values.has(selected) ? selected : (options[0]?.value ?? '');
   return select;
 }

@@ -106,7 +106,10 @@
         </div>
         <label class="field" id="field-collection">
           <span class="field-label">Collection</span>
-          <select id="detail-collection"></select>
+          <div class="collection-picker">
+            <input id="detail-collection-search" type="search" placeholder="Search collections..." autocomplete="off" spellcheck="false" aria-label="Search collections">
+            <select id="detail-collection"></select>
+          </div>
         </label>
         <div id="detail-form-status" class="dialog-status" role="status" aria-live="polite"></div>
         <div class="actions">

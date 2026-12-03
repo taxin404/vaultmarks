@@ -712,6 +712,17 @@ body.scanning .wordmark::after {
   margin-bottom: 10px;
 }
 
+.collection-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.collection-picker input[type="search"] {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
 .field-label {
   display: block;
   color: var(--muted);
@@ -722,6 +733,7 @@ body.scanning .wordmark::after {
 }
 
 .dialog input[type="text"],
+.dialog input[type="search"],
 .dialog textarea,
 .dialog select,
 .dialog .tag-input {

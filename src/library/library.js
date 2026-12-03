@@ -671,6 +671,17 @@ function renderDetailEdit(note) {
       : (state.prefill?.collection ?? (state.collection !== '' ? state.collection : '')),
   );
 
+  const collectionSearch = el('detail-collection-search');
+  collectionSearch.value = '';
+  collectionSearch.oninput = () => {
+    fillCollectionSelect(
+      el('detail-collection'),
+      state.index,
+      el('detail-collection').value,
+      collectionSearch.value,
+    );
+  };
+
   state.tagInput = createTagInput({
     input: el('detail-tag-input'),
     chips: el('detail-tags'),
