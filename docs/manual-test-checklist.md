@@ -29,6 +29,10 @@ Load unpacked from `chrome://extensions` if the flag is not used.
       reload); **Save page** and **+** capture the video on screen — its URL,
       title, thumbnail and description — not the first video or the previous
       one. Autoplay switching while the panel is open behaves the same.
+- [ ] Start on the YouTube home page (title `YouTube`), open a Short without
+      reloading, and save it: the title is the Short on screen, not `YouTube`.
+      If the page still shows another video's description, it is saved empty
+      and the cover is built from the current Short's ID.
 - [ ] On x.com while logged in, save a post: the title is
       *Author (@handle) on X*, the description is the post text, and the cover
       is the post's photo or video still instead of the X logo. A post that

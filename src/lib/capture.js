@@ -232,6 +232,11 @@ function extractMeta() {
     // different page (and on single-page apps it can lag behind the URL the
     // user is actually looking at).
     url: location.href,
+    // Keep the browser title and og:url separately: YouTube's Open Graph
+    // block stays on the first video after an in-app navigation, while the
+    // browser title follows the video on screen.
+    documentTitle: document.title || '',
+    ogUrl: meta('meta[property="og:url"]'),
     description: description || firstParagraph(),
     image: meta('meta[property="og:image"]') || meta('meta[name="twitter:image"]') || '',
     favicon: document.querySelector('link[rel~="icon"]')?.href || '',
@@ -290,6 +295,65 @@ function isVideoObject(node) {
 // that embeds a video has a VideoObject too, but it is not waiting for one.
 export function needsVideoWait(values, pageUrl) {
   return videoIdOf(pageUrl) !== '' && findVideoObject(values ?? [], pageUrl) == null;
+}
+
+function isYouTubeVideoUrl(pageUrl) {
+  try {
+    const host = new URL(String(pageUrl ?? '')).hostname.replace(/^(?:www|m)\./i, '').toLowerCase();
+    return host === 'youtube.com' && videoIdOf(pageUrl) !== '';
+  } catch {
+    return false;
+  }
+}
+
+// The browser title for a video is `<video title> - YouTube`, sometimes with
+// an unread-notification counter in front. On the home page (and until the
+// player takes over) it is just `YouTube`.
+function cleanYouTubeTitle(value) {
+  const text = collapse(value)
+    .replace(/^\(\d+\)\s*/, '')
+    .replace(/\s+-\s+YouTube$/i, '')
+    .trim();
+  return /^YouTube(?:\s+Shorts)?$/i.test(text) ? '' : text;
+}
+
+// After an in-app navigation YouTube leaves og:title, og:description, og:image
+// and its microdata on the page that was loaded first, while document.title
+// follows the video on screen. Keep waiting while that title is still the
+// generic site name so a save does not land on "YouTube".
+export function youtubeTitlePending(raw, pageUrl) {
+  return isYouTubeVideoUrl(pageUrl) && cleanYouTubeTitle(raw?.documentTitle) === '';
+}
+
+// Resolve a YouTube video's metadata against the browser title. When the
+// Open Graph block does not describe this video (its og:url does not contain
+// the current id and its title differs), it belongs to another page: use the
+// current title, drop the stale description, and build the cover from the
+// video id instead of showing the previous video's image.
+export function youtubeVideoMeta(raw, pageUrl) {
+  const source = raw ?? {};
+  if (!isYouTubeVideoUrl(pageUrl)) return source;
+  // A VideoObject for this exact URL is already current (structuredMeta has
+  // applied it); do not second-guess it with the browser title.
+  if (findVideoObject(source.jsonLd ?? [], pageUrl) != null) return source;
+
+  const id = videoIdOf(pageUrl);
+  const currentTitle = cleanYouTubeTitle(source.documentTitle);
+  const ogTitle = collapse(source.title);
+  const fresh = String(source.ogUrl ?? '').includes(id)
+    || (currentTitle !== '' && ogTitle === currentTitle);
+  const title = currentTitle || ogTitle;
+  if (fresh) return { ...source, title };
+
+  // Even before the browser title names the video, the URL identifies it, so
+  // the cover can still be the right one. A description with no proof that it
+  // belongs to this video is dropped rather than copied from another page.
+  return {
+    ...source,
+    title,
+    description: '',
+    image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  };
 }
 
 function firstImage(value) {
@@ -571,17 +635,18 @@ export async function captureActiveTab() {
 
   let raw = null;
   let pageUrl = tab.url;
-  const attempts = 5;
+  const started = Date.now();
+  const attempts = 20;
+  let readFailures = 0;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       raw = await readPage(tab.id);
     } catch {
-      if (attempt === attempts - 1) throw new Error('unsupported');
-      await delay(150);
-      continue;
+      raw = null;
     }
     if (!raw) {
-      if (attempt === attempts - 1) throw new Error('unsupported');
+      readFailures += 1;
+      if (readFailures >= 5) throw new Error('unsupported');
       await delay(150);
       continue;
     }
@@ -600,10 +665,16 @@ export async function captureActiveTab() {
       continue;
     }
     pageUrl = preferredPageUrl(tab.url, raw.url);
-    const waiting = needsVideoWait(raw.jsonLd, pageUrl);
-    if (!waiting || attempt === attempts - 1) break;
-    // The page URL changed but its structured data has not caught up yet
-    // (YouTube takes a few hundred milliseconds). Wait briefly and reread.
+    const titlePending = youtubeTitlePending(raw, pageUrl);
+    const waiting = needsVideoWait(raw.jsonLd, pageUrl) || titlePending;
+    if (!waiting) break;
+    // YouTube takes a few seconds to put the video title in document.title
+    // after an in-app navigation, so allow more time only while the title is
+    // still the generic site name. Once it names the video, keep the old
+    // shorter structured-data window instead of waiting five seconds for a
+    // VideoObject that may never be rewritten.
+    const budget = isYouTubeVideoUrl(pageUrl) && titlePending ? 5000 : 1250;
+    if (Date.now() - started >= budget || attempt === attempts - 1) break;
     await delay(250);
     try {
       tab = await chrome.tabs.get(tab.id);
@@ -613,5 +684,8 @@ export async function captureActiveTab() {
   }
 
   pageUrl = preferredPageUrl(tab.url, raw?.url ?? '');
-  return normalizeMeta(siteMeta(structuredMeta(raw, pageUrl), pageUrl), pageUrl);
+  return normalizeMeta(
+    youtubeVideoMeta(siteMeta(structuredMeta(raw, pageUrl), pageUrl), pageUrl),
+    pageUrl,
+  );
 }

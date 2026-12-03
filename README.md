@@ -112,7 +112,11 @@ the list, and its detail view offers **Open in Obsidian**.
 Capture follows the page itself: on sites that change content without a reload
 (YouTube, for example) it reads the URL and the current video's structured
 data, so the note matches what is on screen rather than the first video or the
-previous page. On X, where a logged-in page has no meta description and points
+previous page. YouTube only refreshes its Open Graph tags on a full load, so
+after an in-app navigation Vaultmarks takes the title from the browser tab,
+drops a description it cannot prove belongs to this video, and builds the cover
+from the video ID instead of showing the previous video's image. On X, where a
+logged-in page has no meta description and points
 its preview image at a logo, it reads the post text and media from the page:
 the title becomes *Author (@handle) on X*, the description is the post, and the
 cover is its photo or video still. Facebook posts work the same way without the

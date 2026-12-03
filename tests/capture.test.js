@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   normalizeMeta, isSavableUrl, savePrefill, preferredPageUrl,
   findVideoObject, structuredMeta, siteMeta, xPostTextFromTitle, cleanFacebookTitle,
-  jsonLdGeneralMeta, needsVideoWait, selectJsonLd,
+  jsonLdGeneralMeta, needsVideoWait, selectJsonLd, youtubeVideoMeta, youtubeTitlePending,
 } from '../src/lib/capture.js';
 
 test('normalizeMeta resolves images, caps descriptions and falls back to the host', () => {
@@ -131,6 +131,139 @@ test('only a video URL waits for structured data to catch up', () => {
   assert.equal(needsVideoWait([oldVideo], pageUrl), true);
   assert.equal(needsVideoWait([oldVideo, newVideo], pageUrl), false);
   assert.equal(needsVideoWait([oldVideo], 'https://example.com/article'), false);
+});
+
+test('YouTube metadata follows the video after an in-app navigation', () => {
+  const pageUrl = 'https://www.youtube.com/shorts/NEWVIDEO123';
+  const stale = {
+    title: 'YouTube',
+    description: 'The home page description.',
+    image: 'https://i.ytimg.com/vi/OLDVIDEO123/sardefault.jpg',
+    documentTitle: 'The short on screen - YouTube',
+    ogUrl: '',
+  };
+  const meta = youtubeVideoMeta(stale, pageUrl);
+  assert.equal(meta.title, 'The short on screen');
+  assert.equal(meta.description, '');
+  assert.equal(meta.image, 'https://i.ytimg.com/vi/NEWVIDEO123/hqdefault.jpg');
+
+  // A watch-page navigation keeps the previous video's Open Graph tags too.
+  const watch = youtubeVideoMeta(
+    { ...stale, ogUrl: 'https://www.youtube.com/watch?v=OLDVIDEO123' },
+    'https://www.youtube.com/watch?v=NEWVIDEO123',
+  );
+  assert.equal(watch.title, 'The short on screen');
+  assert.equal(watch.description, '');
+});
+
+test('a full YouTube load keeps its own Open Graph metadata', () => {
+  const pageUrl = 'https://www.youtube.com/watch?v=NEWVIDEO123';
+  const fresh = {
+    title: 'The video',
+    description: 'Its own description.',
+    image: 'https://i.ytimg.com/vi/NEWVIDEO123/maxresdefault.jpg',
+    documentTitle: 'The video - YouTube',
+    ogUrl: 'https://www.youtube.com/watch?v=NEWVIDEO123',
+  };
+  assert.deepEqual(youtubeVideoMeta(fresh, pageUrl), fresh);
+
+  // A page whose og:url is missing still counts as fresh when its title
+  // matches the video on screen.
+  const noUrl = youtubeVideoMeta({ ...fresh, ogUrl: '' }, pageUrl);
+  assert.equal(noUrl.description, 'Its own description.');
+  assert.equal(noUrl.image, fresh.image);
+});
+
+test('YouTube correction leaves other pages and non-video URLs alone', () => {
+  const raw = {
+    title: 'Example',
+    documentTitle: 'Example',
+    description: 'A description',
+    image: 'https://example.com/i.png',
+  };
+  assert.equal(youtubeVideoMeta(raw, 'https://example.com/a'), raw);
+  assert.equal(youtubeVideoMeta(raw, 'https://www.youtube.com/'), raw);
+  // Without a usable title the video still cannot be named, but the URL
+  // identifies its cover and an unproven description is not copied.
+  const unnamed = youtubeVideoMeta(
+    { ...raw, title: 'YouTube', documentTitle: 'YouTube', description: 'Home page text' },
+    'https://www.youtube.com/shorts/NEWVIDEO123',
+  );
+  assert.equal(unnamed.title, 'YouTube');
+  assert.equal(unnamed.description, '');
+  assert.equal(unnamed.image, 'https://i.ytimg.com/vi/NEWVIDEO123/hqdefault.jpg');
+});
+
+test('the capture waits while a YouTube video title is still generic', () => {
+  const short = 'https://www.youtube.com/shorts/NEWVIDEO123';
+  assert.equal(youtubeTitlePending({ documentTitle: 'YouTube' }, short), true);
+  assert.equal(youtubeTitlePending({ documentTitle: '(4) YouTube' }, short), true);
+  assert.equal(youtubeTitlePending({ documentTitle: 'YouTube Shorts - YouTube' }, short), true);
+  assert.equal(youtubeTitlePending({ documentTitle: 'The video - YouTube' }, short), false);
+  assert.equal(youtubeTitlePending({ documentTitle: '(4) The video - YouTube' }, short), false);
+  assert.equal(youtubeTitlePending({ documentTitle: 'YouTube' }, 'https://www.youtube.com/'), false);
+  assert.equal(youtubeTitlePending({ documentTitle: 'YouTube' }, 'https://example.com/watch?v=NEWVIDEO123'), false);
+});
+
+test('a YouTube notification counter is not part of the title', () => {
+  const meta = youtubeVideoMeta(
+    { title: 'YouTube', documentTitle: '(12) The video - YouTube' },
+    'https://www.youtube.com/watch?v=NEWVIDEO123',
+  );
+  assert.equal(meta.title, 'The video');
+  const mobile = youtubeVideoMeta(
+    { title: 'YouTube', documentTitle: 'The video - YouTube' },
+    'https://m.youtube.com/shorts/NEWVIDEO123',
+  );
+  assert.equal(mobile.title, 'The video');
+  assert.equal(mobile.image, 'https://i.ytimg.com/vi/NEWVIDEO123/hqdefault.jpg');
+});
+
+test('a stale JSON-LD block cannot refill the previous video description', () => {
+  const pageUrl = 'https://www.youtube.com/watch?v=NEWVIDEO123';
+  const staleVideo = {
+    '@type': 'VideoObject',
+    '@id': 'https://www.youtube.com/watch?v=OLDVIDEO123',
+    name: 'Old video',
+    description: 'Old description',
+    thumbnailUrl: 'https://i.ytimg.com/vi/OLDVIDEO123/maxresdefault.jpg',
+  };
+  const raw = {
+    title: 'YouTube',
+    description: 'Old description',
+    image: 'https://i.ytimg.com/vi/OLDVIDEO123/sardefault.jpg',
+    documentTitle: 'New video - YouTube',
+    ogUrl: 'https://www.youtube.com/watch?v=OLDVIDEO123',
+    jsonLd: [JSON.stringify(staleVideo)],
+  };
+  const meta = youtubeVideoMeta(siteMeta(structuredMeta(raw, pageUrl), pageUrl), pageUrl);
+  assert.equal(meta.title, 'New video');
+  assert.equal(meta.description, '');
+  assert.equal(meta.image, 'https://i.ytimg.com/vi/NEWVIDEO123/hqdefault.jpg');
+
+  const freshVideo = {
+    ...staleVideo,
+    '@id': 'https://www.youtube.com/watch?v=NEWVIDEO123',
+    name: 'New video',
+    description: 'New description',
+    thumbnailUrl: 'https://i.ytimg.com/vi/NEWVIDEO123/maxresdefault.jpg',
+  };
+  const video = youtubeVideoMeta(
+    siteMeta(structuredMeta({ ...raw, jsonLd: [JSON.stringify(freshVideo)] }, pageUrl), pageUrl),
+    pageUrl,
+  );
+  assert.equal(video.title, 'New video');
+  assert.equal(video.description, 'New description');
+  assert.equal(video.image, 'https://i.ytimg.com/vi/NEWVIDEO123/maxresdefault.jpg');
+});
+
+test('the page reader reports the browser title and og:url', () => {
+  const source = readFileSync(new URL('../src/lib/capture.js', import.meta.url), 'utf8');
+  assert.match(source, /documentTitle: document\.title/);
+  assert.match(source, /ogUrl: meta\('meta\[property="og:url"\]'\)/);
+  assert.match(source, /youtubeVideoMeta\(siteMeta\(structuredMeta\(raw, pageUrl\), pageUrl\), pageUrl\)/);
+  assert.match(source, /const titlePending = youtubeTitlePending\(raw, pageUrl\);/);
+  assert.match(source, /needsVideoWait\(raw\.jsonLd, pageUrl\) \|\| titlePending/);
 });
 
 test('structuredMeta replaces stale Open Graph fields with the current video', () => {
