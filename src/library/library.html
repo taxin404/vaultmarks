@@ -104,13 +104,20 @@
           <div id="detail-tags" class="chips"></div>
           <input id="detail-tag-input" class="tag-input" type="text" placeholder="Add a tag..." autocomplete="off" spellcheck="false">
         </div>
-        <label class="field" id="field-collection">
-          <span class="field-label">Collection</span>
-          <div class="collection-picker">
-            <input id="detail-collection-search" type="search" placeholder="Search collections..." autocomplete="off" spellcheck="false" aria-label="Search collections">
-            <select id="detail-collection"></select>
+        <div class="field" id="field-collection">
+          <span class="field-label" id="detail-collection-field-label">Collection</span>
+          <div class="collection-picker" id="detail-collection-picker">
+            <button id="detail-collection-trigger" class="collection-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="detail-collection-menu" aria-labelledby="detail-collection-field-label detail-collection-value">
+              <span id="detail-collection-value">Unfiled</span>
+            </button>
+            <div id="detail-collection-menu" class="collection-menu" hidden>
+              <input id="detail-collection-search" type="search" placeholder="Search collections..." autocomplete="off" spellcheck="false" aria-label="Search collections" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="detail-collection-list">
+              <ul id="detail-collection-list" class="collection-list" role="listbox" aria-label="Collections"></ul>
+              <p id="detail-collection-empty" class="collection-empty" hidden>No collections match.</p>
+            </div>
+            <input id="detail-collection" type="hidden">
           </div>
-        </label>
+        </div>
         <div id="detail-form-status" class="dialog-status" role="status" aria-live="polite"></div>
         <div class="actions">
           <button id="detail-save" class="primary" type="submit">Save</button>

@@ -150,41 +150,38 @@ test('a card can refresh its own metadata and a new note renders immediately', (
   assert.match(viewer, /openFolders\.has\(path\)/);
 });
 
-test('the quick-add folder picker is searchable and validated', () => {
-  assert.match(viewer, /const folderOptionsId = "bv-folder-options";/);
-  assert.match(viewer, /list: folderOptionsId/);
-  assert.match(viewer, /const folderList = creatorRow\.createEl\("datalist"/);
-  assert.match(viewer, /folderLabels\.set\(label, folder\)/);
-  assert.match(viewer, /function selectedFolder\(\)/);
-  assert.match(viewer, /Pick a folder from the list/);
+test('the quick-add destination opens a searchable folder list', () => {
+  assert.match(viewer, /const folderTrigger = creatorRow\.createEl\("button"/);
+  assert.match(viewer, /const folderMenu = creatorPanel\.createEl\("div"/);
+  assert.match(viewer, /const folderSearch = folderMenu\.createEl\("input"/);
+  assert.match(viewer, /function renderFolderOptions\(query = ""\)/);
+  assert.match(viewer, /function chooseFolder\(folder\)/);
+  assert.match(viewer, /folderSearch\.focus\(\)/);
+  assert.match(viewer, /folderTrigger\.addEventListener\("click"/);
+  assert.match(viewer, /folderSearch\.addEventListener\("keydown"/);
   assert.match(viewer, /await finishCreate\(\{ url, \.\.\.meta \}, folder\)/);
 });
 
-test('the quick-add folder field resolves labels, paths and the root', () => {
-  const resolve = (value) => new Function(
-    'folderSelect', 'folderLabels', 'folderSet',
-    `${extractFunction(viewer, 'selectedFolder')}
-     return selectedFolder();`,
-  )(
-    { value },
-    new Map([
-      ['Bookmarks (root)', 'Bookmarks'],
-      ['Development/Tools & Resources', 'Bookmarks/Development/Tools & Resources'],
-      ['Music', 'Bookmarks/Entertainment/Music'],
-    ]),
-    new Set([
-      'Bookmarks',
-      'Bookmarks/Development/Tools & Resources',
-      'Bookmarks/Entertainment/Music',
-    ]),
-  );
+test('folder search matches short labels case-insensitively', () => {
+  const folderChoices = new Function(
+    'folderLabels',
+    `${extractFunction(viewer, 'folderChoices')}
+     return folderChoices;`,
+  )(new Map([
+    ['Bookmarks (root)', 'Bookmarks'],
+    ['Development/Tools & Resources', 'Bookmarks/Development/Tools & Resources'],
+    ['Entertainment/Music', 'Bookmarks/Entertainment/Music'],
+  ]));
 
-  assert.equal(resolve('Bookmarks (root)'), 'Bookmarks');
-  assert.equal(resolve('Development/Tools & Resources'), 'Bookmarks/Development/Tools & Resources');
-  assert.equal(resolve('Bookmarks/Entertainment/Music'), 'Bookmarks/Entertainment/Music');
-  assert.equal(resolve('music'), 'Bookmarks/Entertainment/Music');
-  assert.equal(resolve('   '), 'Bookmarks');
-  assert.equal(resolve('Not a folder'), '');
+  assert.deepEqual(folderChoices('TOOLS'), [
+    { label: 'Development/Tools & Resources', folder: 'Bookmarks/Development/Tools & Resources' },
+  ]);
+  assert.deepEqual(folderChoices('  music '), [
+    { label: 'Entertainment/Music', folder: 'Bookmarks/Entertainment/Music' },
+  ]);
+  assert.equal(folderChoices('').length, 3);
+  assert.equal(folderChoices('')[0].folder, 'Bookmarks');
+  assert.deepEqual(folderChoices('nothing'), []);
 });
 
 test('folders build their cards on first open, not up front', () => {

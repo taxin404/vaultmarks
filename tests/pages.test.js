@@ -21,12 +21,26 @@ test('library has no inline script or handlers and the wiring ids exist', async 
     'new-bookmark', 'new-blank', 'settings', 'detail',
     'sort', 'tag-filter', 'confirm', 'confirm-heading', 'confirm-message', 'confirm-yes', 'confirm-no',
     'detail-title', 'detail-url', 'detail-description', 'detail-tags', 'detail-collection',
-    'detail-collection-search',
+    'detail-collection-search', 'detail-collection-trigger', 'detail-collection-menu',
+    'detail-collection-list', 'detail-collection-value',
     'field-title', 'field-url', 'field-description', 'field-tags', 'detail-form-note',
     'detail-save', 'detail-cancel', 'detail-open', 'detail-edit', 'detail-delete',
   ]) {
     assert.match(html, new RegExp(`id="${id}"`));
   }
+});
+
+test('the collection field opens a searchable dropdown', async () => {
+  const js = await read('src/library/library.js');
+  assert.match(js, /function openCollectionMenu\(\)/);
+  assert.match(js, /function renderCollectionOptions\(query = ''\)/);
+  assert.match(js, /const search = el\('detail-collection-search'\);/);
+  assert.match(js, /search\.focus\(\);/);
+  assert.match(js, /collectionPickerState\.active/);
+  assert.match(js, /aria-activedescendant/);
+  assert.match(js, /function setCollection\(value\)/);
+  assert.match(js, /detail-collection-trigger'\)\.addEventListener\('click'/);
+  assert.match(js, /detail-collection-search'\)\.addEventListener\('input'/);
 });
 
 test('the library page is the panel by default and has the panel wiring', async () => {

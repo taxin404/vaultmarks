@@ -28,7 +28,8 @@ import {
   toast,
   faviconUrl,
   createTagInput,
-  fillCollectionSelect,
+  collectionOptions,
+  filterCollectionOptions,
   isPastTop,
   openLibraryTab,
 } from '../lib/ui.js';
@@ -635,6 +636,89 @@ function renderDetailView(note) {
   setDetailStatus(null);
 }
 
+const collectionPickerState = { active: -1 };
+
+function paintCollectionOptions(items) {
+  items.forEach((item, index) => item.classList.toggle('is-active', index === collectionPickerState.active));
+  const active = items[collectionPickerState.active];
+  const search = el('detail-collection-search');
+  if (active) {
+    search.setAttribute('aria-activedescendant', active.id);
+    // Scroll only the list: scrolling the dialog here would push the search
+    // field out of view.
+    const list = active.closest('.collection-list');
+    if (list) {
+      const listBox = list.getBoundingClientRect();
+      const box = active.getBoundingClientRect();
+      if (box.top < listBox.top) list.scrollTop -= listBox.top - box.top;
+      else if (box.bottom > listBox.bottom) list.scrollTop += box.bottom - listBox.bottom;
+    }
+  } else {
+    search.removeAttribute('aria-activedescendant');
+  }
+}
+
+function renderCollectionOptions(query = '') {
+  const selected = el('detail-collection').value;
+  const options = filterCollectionOptions(collectionOptions(state.index), query);
+  const list = el('detail-collection-list');
+  const items = options.map((option, index) => h('li', { role: 'none' },
+    h('button', {
+      type: 'button',
+      id: `collection-option-${index}`,
+      className: 'collection-option',
+      role: 'option',
+      tabindex: '-1',
+      'aria-selected': option.value === selected ? 'true' : 'false',
+      dataset: { value: option.value },
+      text: option.label,
+      onclick: () => {
+        setCollection(option.value);
+        el('detail-collection-trigger').focus();
+      },
+      onmouseenter: () => {
+        collectionPickerState.active = index;
+        paintCollectionOptions([...list.querySelectorAll('[role="option"]')]);
+      },
+    }),
+  ));
+  list.replaceChildren(...items);
+  el('detail-collection-empty').hidden = options.length > 0;
+  const buttons = [...list.querySelectorAll('[role="option"]')];
+  const current = buttons.findIndex((item) => item.getAttribute('aria-selected') === 'true');
+  collectionPickerState.active = buttons.length === 0 ? -1 : Math.max(0, current);
+  paintCollectionOptions(buttons);
+}
+
+function openCollectionMenu() {
+  const search = el('detail-collection-search');
+  el('detail-collection-menu').hidden = false;
+  el('detail-collection-trigger').setAttribute('aria-expanded', 'true');
+  search.value = '';
+  search.setAttribute('aria-expanded', 'true');
+  renderCollectionOptions('');
+  search.focus();
+  el('detail-collection-menu').scrollIntoView({ block: 'nearest' });
+}
+
+function closeCollectionMenu() {
+  el('detail-collection-menu').hidden = true;
+  el('detail-collection-trigger').setAttribute('aria-expanded', 'false');
+  el('detail-collection-search').setAttribute('aria-expanded', 'false');
+  collectionPickerState.active = -1;
+}
+
+// The picker is the only place a collection is chosen, so the hidden input
+// always holds a path the vault knows. An unknown/deleted folder falls back to
+// Unfiled rather than creating a stray directory on save.
+function setCollection(value) {
+  const options = collectionOptions(state.index);
+  const match = options.find((option) => option.value === value) ?? options[0];
+  el('detail-collection').value = match?.value ?? '';
+  el('detail-collection-value').textContent = match?.label ?? 'Unfiled';
+  closeCollectionMenu();
+}
+
 function renderDetailEdit(note) {
   el('detail-view').hidden = true;
   el('detail-form').hidden = false;
@@ -663,24 +747,11 @@ function renderDetailEdit(note) {
     cover.removeAttribute('src');
   }
 
-  fillCollectionSelect(
-    el('detail-collection'),
-    state.index,
+  setCollection(
     state.mode === 'edit'
       ? (note?.dir ?? '')
       : (state.prefill?.collection ?? (state.collection !== '' ? state.collection : '')),
   );
-
-  const collectionSearch = el('detail-collection-search');
-  collectionSearch.value = '';
-  collectionSearch.oninput = () => {
-    fillCollectionSelect(
-      el('detail-collection'),
-      state.index,
-      el('detail-collection').value,
-      collectionSearch.value,
-    );
-  };
 
   state.tagInput = createTagInput({
     input: el('detail-tag-input'),
@@ -985,6 +1056,57 @@ function wireDetail() {
     openCreate();
   });
   el('detail-form').addEventListener('submit', onDetailSubmit);
+
+  const collectionChevron = icon('chevron-down');
+  collectionChevron.classList.add('collection-chevron');
+  collectionChevron.setAttribute('aria-hidden', 'true');
+  el('detail-collection-trigger').append(collectionChevron);
+
+  el('detail-collection-trigger').addEventListener('click', () => {
+    if (el('detail-collection-menu').hidden) openCollectionMenu();
+    else {
+      closeCollectionMenu();
+      el('detail-collection-trigger').focus();
+    }
+  });
+  el('detail-collection-trigger').addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      openCollectionMenu();
+    }
+  });
+  el('detail-collection-search').addEventListener('input', () => {
+    renderCollectionOptions(el('detail-collection-search').value);
+  });
+  el('detail-collection-search').addEventListener('keydown', (event) => {
+    const items = [...el('detail-collection-list').querySelectorAll('[role="option"]')];
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (items.length === 0) return;
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      collectionPickerState.active = (collectionPickerState.active + step + items.length) % items.length;
+      paintCollectionOptions(items);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const item = items[collectionPickerState.active] ?? items[0];
+      if (item) {
+        setCollection(item.dataset.value);
+        el('detail-collection-trigger').focus();
+      }
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      closeCollectionMenu();
+      el('detail-collection-trigger').focus();
+    } else if (event.key === 'Tab') {
+      closeCollectionMenu();
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (el('detail-collection-menu').hidden) return;
+    if (el('detail-collection-picker').contains(event.target)) return;
+    closeCollectionMenu();
+  });
+
   el('detail-cancel').addEventListener('click', () => {
     if (state.mode === 'create' || state.mode === 'save' || state.mode === 'quick') closeDetail();
     else {
@@ -1012,7 +1134,7 @@ function wireDetail() {
   el('detail-move').addEventListener('click', () => {
     state.mode = 'edit';
     renderDetailEdit(state.currentNote);
-    el('detail-collection').focus();
+    openCollectionMenu();
   });
   el('detail-delete').addEventListener('click', () => {
     if (state.currentNote) deleteNote(state.currentNote);

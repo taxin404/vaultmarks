@@ -85,6 +85,8 @@ const PLUS_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height
 const CLOSE_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>`;
 // Folder disclosure chevron (rotates 90° when the folder is open)
 const CHEVRON_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>`;
+// Destination picker chevron (points down when closed, up when open)
+const CHEVRON_DOWN_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>`;
 
 // --- Responsive (phone) styles ---
 // Inline styles cannot hold media queries, so a small stylesheet is added to
@@ -107,6 +109,7 @@ const VIEWER_CSS = `
   .bv-viewer .bv-add-select { flex: 1 1 120px !important; max-width: none !important; min-width: 0 !important; height: 40px !important; }
   .bv-viewer .bv-add-btn { flex: 0 0 auto !important; height: 40px !important; padding: 0 18px !important; font-size: 15px !important; }
   .bv-viewer .bv-add-input { height: 40px !important; }
+  .bv-viewer .bv-folder-search { height: 40px !important; font-size: 16px !important; }
 
   .bv-viewer .bv-folder-summary { padding: 8px 2px !important; min-height: 40px !important; font-size: 0.98em !important; }
   .bv-viewer .bv-folder-body { margin-left: 8px !important; padding-left: 10px !important; }
@@ -1117,34 +1120,214 @@ const newUrlInput = creatorRow.createEl("input", {
     }
 });
 
-const folderOptionsId = "bv-folder-options";
-const folderSelect = creatorRow.createEl("input", {
+const FOLDER_MENU_HIDDEN_STYLE = "display: none;";
+const FOLDER_MENU_STYLE = `display: block; margin: 2px 0 10px; padding: 10px; border: 1px solid ${COLORS.border}; border-radius: 10px; background: ${COLORS.cardBg};`;
+const FOLDER_OPTION_BASE = `display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 6px 8px; cursor: pointer; color: ${COLORS.description}; font: inherit; font-size: 0.9em;`;
+const FOLDER_OPTION_ACTIVE = "background: rgba(167, 139, 250, 0.14);";
+const FOLDER_OPTION_SELECTED = `color: ${COLORS.title}; font-weight: 600;`;
+const folderChevronStyle = (open) => `display: inline-flex; flex-shrink: 0; align-items: center; color: ${COLORS.title}; opacity: 0.8; transition: transform 120ms ease; transform: rotate(${open ? 180 : 0}deg);`;
+
+const folderTrigger = creatorRow.createEl("button", {
     cls: "bv-add-select",
     attr: {
-        type: "text",
-        list: folderOptionsId,
-        autocomplete: "off",
-        spellcheck: "false",
-        placeholder: "Bookmarks (root) - search",
-        style: `flex: 0 1 auto; min-width: 170px; max-width: 230px; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: ${COLORS.leftPanelBg}; color: ${COLORS.description}; font-size: 0.9em; font-family: inherit;`,
-        title: "Collection for the new bookmark; empty means Bookmarks root. Type to search."
+        type: "button",
+        "aria-haspopup": "listbox",
+        "aria-expanded": "false",
+        title: "Collection for the new bookmark — click to search",
+        style: `flex: 0 1 auto; min-width: 170px; max-width: 230px; height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: ${COLORS.leftPanelBg}; color: ${COLORS.description}; font-size: 0.9em; font-family: inherit; cursor: pointer; text-align: left; touch-action: manipulation;`
     }
 });
 
-const folderList = creatorRow.createEl("datalist", { attr: { id: folderOptionsId } });
+const folderTriggerLabel = folderTrigger.createEl("span", {
+    text: "Bookmarks (root)",
+    attr: { style: "min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" }
+});
+
+const folderTriggerChevron = folderTrigger.createEl("span", { attr: { style: folderChevronStyle(false) } });
+folderTriggerChevron.innerHTML = CHEVRON_DOWN_ICON_SVG;
+
+// The dropdown lives under the add row: search at the top, folders under it.
+// Keeping it in normal flow avoids clipping inside Obsidian's scroll pane.
+const folderMenu = creatorPanel.createEl("div", {
+    cls: "bv-folder-menu",
+    attr: { style: FOLDER_MENU_HIDDEN_STYLE }
+});
+
+const folderSearch = folderMenu.createEl("input", {
+    cls: "bv-folder-search",
+    attr: {
+        type: "search",
+        placeholder: "Search folders...",
+        autocomplete: "off",
+        spellcheck: "false",
+        "aria-label": "Search folders",
+        style: `width: 100%; height: 34px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid ${COLORS.border}; background: ${COLORS.leftPanelBg}; color: ${COLORS.description}; font-size: 0.9em;`
+    }
+});
+
+const folderListEl = folderMenu.createEl("div", {
+    attr: { role: "listbox", "aria-label": "Folders", style: "max-height: 220px; overflow-y: auto; margin-top: 8px; display: flex; flex-direction: column; gap: 2px;" }
+});
+
+const folderEmpty = folderMenu.createEl("div", {
+    cls: "bv-folder-empty",
+    text: "No folders match.",
+    attr: { style: "display: none; padding: 6px 8px; opacity: 0.7; font-size: 0.85em;" }
+});
 
 const folderSet = new Set(["Bookmarks"]);
 for (const page of pages) {
     if (page.file && page.file.folder) folderSet.add(page.file.folder);
 }
 
-// The datalist value is what the user sees and types, so it uses the short
-// folder name; folderLabels maps it back to the full vault path.
 const folderLabels = new Map();
 for (const folder of Array.from(folderSet).sort((a, b) => a.localeCompare(b))) {
-    const label = folder === "Bookmarks" ? "Bookmarks (root)" : folder.replace(/^Bookmarks\//, "");
-    folderLabels.set(label, folder);
-    folderList.createEl("option", { attr: { value: label } });
+    folderLabels.set(folder === "Bookmarks" ? "Bookmarks (root)" : folder.replace(/^Bookmarks\//, ""), folder);
+}
+
+let selectedFolderPath = "Bookmarks";
+let folderMenuOpen = false;
+let folderActive = -1;
+
+function folderLabelFor(folder) {
+    return folder === "Bookmarks" ? "Bookmarks (root)" : folder.replace(/^Bookmarks\//, "");
+}
+
+function folderChoices(query) {
+    const needle = String(query || "").trim().toLowerCase();
+    const choices = [];
+    for (const [label, folder] of folderLabels) {
+        if (needle === "" || label.toLowerCase().includes(needle)) choices.push({ label, folder });
+    }
+    return choices;
+}
+
+function paintFolderOptions(items) {
+    items.forEach((item, index) => {
+        const selected = item.getAttribute("aria-selected") === "true";
+        item.setAttribute("style", FOLDER_OPTION_BASE
+            + (index === folderActive ? FOLDER_OPTION_ACTIVE : "")
+            + (selected ? FOLDER_OPTION_SELECTED : ""));
+    });
+    const active = items[folderActive];
+    if (active) {
+        const list = folderListEl.getBoundingClientRect();
+        const box = active.getBoundingClientRect();
+        if (box.top < list.top) folderListEl.scrollTop -= list.top - box.top;
+        else if (box.bottom > list.bottom) folderListEl.scrollTop += box.bottom - list.bottom;
+    }
+}
+
+function renderFolderOptions(query = "") {
+    const choices = folderChoices(query);
+    folderListEl.empty();
+    const items = choices.map((choice, index) => {
+        const item = folderListEl.createEl("button", {
+            cls: "bv-folder-option",
+            text: choice.label,
+            attr: {
+                type: "button",
+                role: "option",
+                tabindex: "-1",
+                "data-folder": choice.folder,
+                "aria-selected": choice.folder === selectedFolderPath ? "true" : "false",
+                style: FOLDER_OPTION_BASE
+            }
+        });
+        item.onclick = () => chooseFolder(choice.folder);
+        item.onmouseenter = () => {
+            folderActive = index;
+            paintFolderOptions(items);
+        };
+        return item;
+    });
+    folderEmpty.setAttribute("style", choices.length === 0
+        ? "display: block; padding: 6px 8px; opacity: 0.7; font-size: 0.85em;"
+        : "display: none;");
+    const selectedIndex = items.findIndex((item) => item.getAttribute("aria-selected") === "true");
+    folderActive = items.length === 0 ? -1 : Math.max(0, selectedIndex);
+    paintFolderOptions(items);
+}
+
+function openFolderMenu() {
+    folderMenuOpen = true;
+    folderMenu.setAttribute("style", FOLDER_MENU_STYLE);
+    folderTrigger.setAttribute("aria-expanded", "true");
+    folderTriggerChevron.setAttribute("style", folderChevronStyle(true));
+    folderSearch.value = "";
+    renderFolderOptions("");
+    folderSearch.focus();
+    if (typeof folderMenu.scrollIntoView === "function") folderMenu.scrollIntoView({ block: "nearest" });
+}
+
+function closeFolderMenu() {
+    folderMenuOpen = false;
+    folderMenu.setAttribute("style", FOLDER_MENU_HIDDEN_STYLE);
+    folderTrigger.setAttribute("aria-expanded", "false");
+    folderTriggerChevron.setAttribute("style", folderChevronStyle(false));
+    folderActive = -1;
+}
+
+function chooseFolder(folder) {
+    selectedFolderPath = folder;
+    folderTriggerLabel.setText(folderLabelFor(folder));
+    closeFolderMenu();
+    folderTrigger.focus();
+}
+
+// Only a folder from the list can be selected, so the destination is always
+// a folder that exists in the vault.
+function selectedFolder() {
+    return selectedFolderPath;
+}
+
+folderTrigger.addEventListener("click", () => {
+    if (folderMenuOpen) {
+        closeFolderMenu();
+        folderTrigger.focus();
+    } else {
+        openFolderMenu();
+    }
+});
+folderTrigger.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") {
+        event.preventDefault();
+        openFolderMenu();
+    }
+});
+folderSearch.addEventListener("input", () => renderFolderOptions(folderSearch.value));
+folderSearch.addEventListener("keydown", (event) => {
+    const items = Array.from(folderListEl.children);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (items.length === 0) return;
+        folderActive = (folderActive + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        paintFolderOptions(items);
+    } else if (event.key === "Enter") {
+        event.preventDefault();
+        const item = items[folderActive] || items[0];
+        if (item) chooseFolder(item.getAttribute("data-folder"));
+    } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeFolderMenu();
+        folderTrigger.focus();
+    } else if (event.key === "Tab") {
+        closeFolderMenu();
+    }
+});
+
+// Close the dropdown when clicking elsewhere. Replace the previous listener
+// if Dataview re-runs this block.
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    if (typeof window.__bvFolderOutside === "function") {
+        window.removeEventListener("pointerdown", window.__bvFolderOutside);
+    }
+    window.__bvFolderOutside = (event) => {
+        if (!folderMenuOpen) return;
+        if (folderMenu.contains(event.target) || folderTrigger.contains(event.target)) return;
+        closeFolderMenu();
+    };
+    window.addEventListener("pointerdown", window.__bvFolderOutside);
 }
 
 const createBtn = creatorRow.createEl("button", {
@@ -1214,6 +1397,7 @@ function resetCreator() {
     newDescInput.value = "";
     manualRow.setAttribute("style", CREATOR_MANUAL_HIDDEN_STYLE);
     createBtn.setText("Add");
+    closeFolderMenu();
     setCreateStatus("");
 }
 
@@ -1233,21 +1417,6 @@ function enterManualMode(url, message) {
     createBtn.setText("Save");
     setCreateStatus(message, true);
     newTitleInput.focus();
-}
-
-// The folder field is a searchable datalist: accept the short label, the full
-// vault path, or an empty value for the vault root, but never save into a
-// folder that does not exist.
-function selectedFolder() {
-    const typed = folderSelect.value.trim();
-    if (typed === "") return "Bookmarks";
-    if (folderLabels.has(typed)) return folderLabels.get(typed);
-    if (folderSet.has(typed)) return typed;
-    const lower = typed.toLowerCase();
-    for (const [label, folder] of folderLabels) {
-        if (label.toLowerCase() === lower) return folder;
-    }
-    return "";
 }
 
 async function finishCreate(meta, folder) {
@@ -1273,11 +1442,6 @@ async function submitNewBookmark() {
     if (creating) return;
 
     const folder = selectedFolder();
-    if (folder === "") {
-        setCreateStatus(`Pick a folder from the list: “${folderSelect.value.trim()}” is not one.`, true);
-        folderSelect.focus();
-        return;
-    }
 
     if (manualMode) {
         const url = normalizeUrl(newUrlInput.value.trim()) || pendingUrl;

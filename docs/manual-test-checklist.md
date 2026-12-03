@@ -25,10 +25,10 @@ Load unpacked from `chrome://extensions` if the flag is not used.
 - [ ] **Save page** on a normal web page opens the save dialog prefilled with
       title, description and the last-used collection, with the captured cover
       shown at the top (read-only).
-- [ ] Type part of a collection name into the save dialog's Collection search:
-      the select narrows to matching paths, the current collection stays
-      selected at the top of the list, and Save writes to it until another one
-      is picked.
+- [ ] Click the Collection field in the save dialog: a list opens with a
+      search box at the top. Typing narrows the list, the current collection is
+      still marked until you pick another row, and Save writes to the row you
+      picked.
 - [ ] On YouTube, open one video and switch to another one (same tab, no
       reload); **Save page** and **+** capture the video on screen — its URL,
       title, thumbnail and description — not the first video or the previous
@@ -177,10 +177,10 @@ Load unpacked from `chrome://extensions` if the flag is not used.
 - [ ] Save one real bookmark from the panel's **Save page**.
 - [ ] In Obsidian, confirm the new note shows title, description, cover,
       favicon and tags, and that `Bookmark Viewer.md` lists it.
-- [ ] In `Bookmark Viewer`, open **+** and type a folder name in the folder
-      field: the list narrows, and picking one saves there. An empty field
-      saves to the `Bookmarks` root; typing a folder that does not exist is
-      refused instead of creating a stray folder.
+- [ ] In `Bookmark Viewer`, open **+** and click the folder field: a list opens
+      with a search box at the top. Typing narrows it, picking a row sets the
+      destination, and an empty search lists every folder. The note lands in
+      the picked folder.
 - [ ] In the Dataview viewer, press the circular-arrow refresh on a note with a
       missing description or cover: only empty fields are written, the body
       stays as it was, and the card updates immediately.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionOptions, filterCollectionOptions, visibleCollectionOptions } from '../src/lib/ui.js';
+import { collectionOptions, filterCollectionOptions } from '../src/lib/ui.js';
 
 test('collection options show the full nested path', () => {
   const index = {
@@ -47,32 +47,4 @@ test('collection search matches paths case-insensitively', () => {
   ]);
   assert.deepEqual(filterCollectionOptions(options, ''), options);
   assert.deepEqual(filterCollectionOptions(options, 'nothing'), []);
-});
-
-test('collection search never changes the current choice', () => {
-  const options = collectionOptions({
-    collections: [
-      {
-        path: 'Entertainment',
-        name: 'Entertainment',
-        children: [{ path: 'Entertainment/Music', name: 'Music', children: [] }],
-      },
-      { path: 'Learning', name: 'Learning', children: [] },
-    ],
-  });
-
-  // The current collection is pinned above the matches so the select keeps
-  // its value while the list is narrowed.
-  assert.deepEqual(visibleCollectionOptions(options, 'Learning', 'music'), [
-    { value: 'Learning', label: 'Learning' },
-    { value: 'Entertainment/Music', label: 'Entertainment/Music' },
-  ]);
-  assert.deepEqual(visibleCollectionOptions(options, '', 'music'), [
-    { value: '', label: 'Unfiled' },
-    { value: 'Entertainment/Music', label: 'Entertainment/Music' },
-  ]);
-  // A match that is already selected is not repeated.
-  assert.deepEqual(visibleCollectionOptions(options, 'Entertainment/Music', 'music'), [
-    { value: 'Entertainment/Music', label: 'Entertainment/Music' },
-  ]);
 });
