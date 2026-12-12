@@ -1044,13 +1044,14 @@ body.scanning .wordmark::after {
   color: var(--fg);
 }
 
-html.panel {
-  width: 780px;
-  height: 600px;
-}
-
+/* Firefox measures the popup from <body>, not <html> (MDN: set the popup width
+   on body). A fixed body keeps the 780x600 panel from being measured too narrow,
+   which clipped the right edge of the toolbar and sort controls. The class is
+   removed in the full-tab view, so this only affects the popup. */
 html.panel body {
-  height: 100%;
+  width: 780px;
+  min-width: 780px;
+  height: 600px;
   overflow: hidden;
 }
 

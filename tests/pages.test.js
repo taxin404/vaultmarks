@@ -116,3 +116,9 @@ test('the Firefox build auto-creates the store and wires Sync', async () => {
   assert.match(js, /requestPersistence\(/);
   assert.match(js, /hasDownloadsPermission\(\) && tabView/);
 });
+
+test('the Firefox popup sizes from body, not html, so its right edge is not clipped', async () => {
+  const css = await read('extension/src/library/library.css');
+  assert.match(css, /html\.panel body\s*\{[^}]*width:\s*780px/i);
+  assert.match(css, /html\.panel body\s*\{[^}]*height:\s*600px/i);
+});
