@@ -114,4 +114,5 @@ test('the Firefox build auto-creates the store and wires Sync', async () => {
   assert.match(js, /includes\('downloads'\)/);
   assert.match(js, /from '\.\.\/lib\/persist\.js'/);
   assert.match(js, /requestPersistence\(/);
+  assert.match(js, /hasDownloadsPermission\(\) && tabView/);
 });

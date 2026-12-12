@@ -1271,7 +1271,8 @@ function promptImport() {
 }
 
 function renderSettings() {
-  const sync = hasDownloadsPermission();
+  const sync = hasDownloadsPermission() && tabView;
+  const syncInTabHint = hasDownloadsPermission() && !tabView;
   const sections = [];
   if (sync) {
     sections.push(
@@ -1305,6 +1306,13 @@ function renderSettings() {
         ),
         h('p', { className: 'muted', id: 'sync-status', text: 'Storage: checking…', hidden: true }),
       ),
+    );
+  } else if (syncInTabHint) {
+    sections.push(
+      h('p', {
+        className: 'muted',
+        text: 'Open the library in a tab (the ⤢ button) to Import or Push to your vault.',
+      }),
     );
   }
   sections.push(

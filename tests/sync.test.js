@@ -88,3 +88,25 @@ test('pushNotes disambiguates notes that sanitize to the same filename', async (
   assert.equal(result.pushed, 2);
   assert.deepEqual(calls, ['A-B.md', 'A-B (2).md']);
 });
+
+test('sanitizeSegment strips Unicode format characters Firefox rejects', () => {
+  assert.equal(sanitizeSegment('a\u00adb\u200bc\u2060d.md'), 'a-b-c-d.md');
+});
+
+test('importNotes dedupes two files with the same URL in one batch', async () => {
+  const written = [];
+  const result = await importNotes(
+    [
+      { path: 'v/my/a.md', text: NOTE('https://same.example') },
+      { path: 'v/my/b.md', text: NOTE('https://same.example') },
+    ],
+    {
+      hasUrl: () => false,
+      write: async (dir, base) => {
+        written.push(base);
+      },
+    },
+  );
+  assert.deepEqual(written, ['a']);
+  assert.deepEqual(result, { added: 1, skipped: 1 });
+});

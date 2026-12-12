@@ -3,10 +3,14 @@
 // downloads folder, which the user points at their vault) and Import (read a
 // real vault folder back in).
 import { parseNote } from './markdown.js';
+import { normalizeUrl } from './notes.js';
 import { api } from './webext.js';
 
 const ILLEGAL = /[|"*?:<>]/g;
-const CONTROL = /[\u0000-\u001f\u007f]/g;
+// C0/C1 controls and invisible format characters (soft hyphen, zero-width
+// space, word joiner, bidi marks, line/paragraph separators, BOM) that Firefox
+// rejects in download filenames.
+const CONTROL = /[\p{Cc}\p{Cf}\u200b-\u200f\u2028\u2029]/gu;
 const MAX_SEGMENT = 120;
 
 function truncatePoints(value, max) {
@@ -98,6 +102,7 @@ function uniqueDownloadName(filename, used) {
 export async function importNotes(entries, { hasUrl, write } = {}) {
   let added = 0;
   let skipped = 0;
+  const addedUrls = new Set();
   for (const entry of entries ?? []) {
     const segments = String(entry.path ?? '')
       .split('/')
@@ -115,13 +120,18 @@ export async function importNotes(entries, { hasUrl, write } = {}) {
     const dir = segments.join('/');
     const base = name.replace(/\.md$/i, '');
     const { note } = parseNote(entry.text, { key: [dir, name].filter(Boolean).join('/') });
-    if (note?.url && typeof hasUrl === 'function' && hasUrl(note.url)) {
+    const urlKey = note?.url ? normalizeUrl(note.url) : '';
+    if (
+      urlKey !== '' &&
+      (addedUrls.has(urlKey) || (typeof hasUrl === 'function' && hasUrl(note.url)))
+    ) {
       skipped += 1;
       continue;
     }
     try {
       await write(dir, base, entry.text);
       added += 1;
+      if (urlKey !== '') addedUrls.add(urlKey);
     } catch {
       skipped += 1;
     }

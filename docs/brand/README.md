@@ -74,7 +74,7 @@ Rules:
   labels — is converted to paths. The font file is not committed, so the SVGs
   render identically on GitHub, in `rsvg-convert` and in any browser.
 - Tagline: **Save on desktop. Read on your phone. Keep the files.**
-- One-line description: *A Chromium bookmark extension that saves each
+- One-line description: *A bookmark extension that saves each
   bookmark as a Markdown note in your Obsidian vault.*
 
 ## Voice

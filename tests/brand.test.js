@@ -181,7 +181,7 @@ test('manifest description matches the product line', async () => {
   const manifest = JSON.parse(await read('manifest.json'));
   assert.equal(
     manifest.description,
-    'A Chromium bookmark extension that saves each bookmark as a Markdown note in your Obsidian vault — capture on desktop, read on your phone.',
+    'A bookmark extension that saves each bookmark as a Markdown note in your Obsidian vault — capture on desktop, read on your phone.',
   );
 });
 
