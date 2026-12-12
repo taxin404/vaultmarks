@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseNote } from '../src/lib/markdown.js';
+import { parseNote } from '../extension/src/lib/markdown.js';
 
 const key = 'Self-Hosting & Accounts/Hosting Providers/Vaultwarden.md';
 const legacy = `---

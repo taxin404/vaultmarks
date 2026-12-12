@@ -80,7 +80,7 @@ globalThis.document = {
   getElementById: () => null,
 };
 
-const { createTagInput } = await import('../src/lib/ui.js');
+const { createTagInput } = await import('../extension/src/lib/ui.js');
 
 function setup({ initial = [], suggestions = [], exclude = [] } = {}) {
   const field = new FakeNode('div');

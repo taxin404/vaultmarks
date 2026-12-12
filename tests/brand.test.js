@@ -50,7 +50,7 @@ function blend(fg, alpha, bg) {
 }
 
 test('extension tokens use the brand palette', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   const light = css.slice(0, css.indexOf('@media'));
   const dark = css.slice(css.indexOf('@media'), css.indexOf('* {'));
 
@@ -178,7 +178,7 @@ test('brand guide documents the palette and capture commands', async () => {
 });
 
 test('manifest description matches the product line', async () => {
-  const manifest = JSON.parse(await read('manifest.json'));
+  const manifest = JSON.parse(await read('extension/manifest.json'));
   assert.equal(
     manifest.description,
     'A bookmark extension that saves each bookmark as a Markdown note in your Obsidian vault — capture on desktop, read on your phone.',
@@ -223,7 +223,7 @@ test('rendered text pairs and UI boundaries meet the contrast floor', () => {
 });
 
 test('focus and selection indicators use the solid accent', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /#search:focus\s*\{[^}]*outline: 2px solid var\(--accent\)/);
   assert.match(css, /\.row\.selected\s*\{[^}]*outline: 2px solid var\(--accent\)/);
   assert.match(css, /\.dialog input:focus,[^}]*outline: 2px solid var\(--accent\)/);

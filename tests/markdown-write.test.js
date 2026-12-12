@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createNoteText, patchFrontmatter, filenameBase, uniqueFilename, isStale, parseNote } from '../src/lib/markdown.js';
+import { createNoteText, patchFrontmatter, filenameBase, uniqueFilename, isStale, parseNote } from '../extension/src/lib/markdown.js';
 
 test('createNoteText produces the exact clipper shape', () => {
   const text = createNoteText({

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { joinPath, dirOf, baseOf, isUnder, remapPath, dropDestination } from '../src/lib/paths.js';
-import { mapLimit } from '../src/lib/concurrency.js';
+import { joinPath, dirOf, baseOf, isUnder, remapPath, dropDestination } from '../extension/src/lib/paths.js';
+import { mapLimit } from '../extension/src/lib/concurrency.js';
 
 test('path helpers join and split vault keys', () => {
   assert.equal(joinPath('', 'React.md'), 'React.md');

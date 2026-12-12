@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { faviconSources, faviconLetter } from '../src/lib/favicon.js';
+import { faviconSources, faviconLetter } from '../extension/src/lib/favicon.js';
 
 test('favicon sources prefer the note icon, then services, then Chrome cache', () => {
   const note = { url: 'https://www.github.com/taxin', favicon: 'https://github.com/icon.png' };

@@ -6,14 +6,14 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
 
 test('the stylesheets keep the hidden attribute authoritative', async () => {
-  for (const path of ['src/library/library.css']) {
+  for (const path of ['extension/src/library/library.css']) {
     const css = await read(path);
     assert.match(css, /\[hidden\]\s*\{[^}]*display:\s*none\s*!important/i, `${path} must force [hidden] { display: none !important }`);
   }
 });
 
 test('library has no inline script or handlers and the wiring ids exist', async () => {
-  const html = await read('src/library/library.html');
+  const html = await read('extension/src/library/library.html');
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i);
   for (const id of [
@@ -33,7 +33,7 @@ test('library has no inline script or handlers and the wiring ids exist', async 
 });
 
 test('collection pickers are click-to-open, with search at the top', async () => {
-  const ui = await read('src/lib/ui.js');
+  const ui = await read('extension/src/lib/ui.js');
   assert.match(ui, /export function createCollectionPicker/);
   assert.match(ui, /className: 'collection-trigger'/);
   assert.match(ui, /className: 'collection-menu'/);
@@ -41,13 +41,13 @@ test('collection pickers are click-to-open, with search at the top', async () =>
   assert.match(ui, /aria-activedescendant/);
   assert.match(ui, /function filterCollectionOptions/);
 
-  const js = await read('src/library/library.js');
+  const js = await read('extension/src/library/library.js');
   assert.match(js, /createCollectionPicker\(\{\s*root: el\('detail-collection-picker'\)/s);
   assert.match(js, /createCollectionPicker\(\{\s*root: el\('quick-add-collection-picker'\)/s);
 });
 
 test('the + opens a paste-a-link add panel with manual fallback', async () => {
-  const js = await read('src/library/library.js');
+  const js = await read('extension/src/library/library.js');
   assert.match(js, /function toggleQuickAdd\(\)/);
   assert.match(js, /async function onQuickAddSubmit\(event\)/);
   assert.match(js, /await fetchPageMeta\(url\)/);
@@ -58,7 +58,7 @@ test('the + opens a paste-a-link add panel with manual fallback', async () => {
 });
 
 test('the library page is the panel by default and has the panel wiring', async () => {
-  const html = await read('src/library/library.html');
+  const html = await read('extension/src/library/library.html');
   assert.match(html, /<html[^>]*class="panel"/);
   for (const id of ['expand', 'open-settings', 'sidebar-header', 'search', 'new-bookmark', 'new-blank', 'save-page', 'detail-form-cover']) {
     assert.match(html, new RegExp(`id="${id}"`));
@@ -66,46 +66,46 @@ test('the library page is the panel by default and has the panel wiring', async 
 });
 
 test('the panel pins its chrome and scrolls only the list', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /html\.panel \.main\s*\{[^}]*overflow:\s*hidden/i);
   assert.match(css, /html\.panel #list\s*\{[^}]*overflow-y:\s*auto/i);
 });
 
 test('long unbroken strings wrap inside a bookmark row', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /\.row-title\s*\{[^}]*overflow-wrap:\s*anywhere/i);
   assert.match(css, /\.row-meta\s*\{[^}]*overflow-wrap:\s*anywhere/i);
 });
 
 test('the panel list reaches the popup bottom', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /html\.panel \.main\s*\{[^}]*padding-bottom:\s*0/);
 });
 
 test('the sort control and quick-save button follow the panel palette', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /\.main-head #sort\s*\{[^}]*background:\s*var\(--surface\)/);
   assert.match(css, /\.main-head #sort\s*\{[^}]*color:\s*var\(--fg\)/);
   assert.match(css, /\.main-toolbar #new-bookmark\s*\{[^}]*border-radius:\s*50%/);
 });
 
 test('the sort picker uses the panel palette', async () => {
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /appearance:\s*base-select/);
   assert.match(css, /::picker\(select\)\s*\{[^}]*background:\s*var\(--surface\)/);
   assert.match(css, /#sort option:checked\s*\{[^}]*color:\s*var\(--accent\)/);
 });
 
 test('the panel offers a back-to-top button', async () => {
-  const html = await read('src/library/library.html');
+  const html = await read('extension/src/library/library.html');
   assert.match(html, /<button[^>]*id="to-top"[^>]*aria-label="Back to top"[^>]*hidden/);
-  const css = await read('src/library/library.css');
+  const css = await read('extension/src/library/library.css');
   assert.match(css, /\.to-top\s*\{[^}]*position:\s*fixed/);
   assert.match(css, /\.to-top\s*\{[^}]*border-radius:\s*50%/);
 });
 
 test('the Firefox build auto-creates the store and wires Sync', async () => {
-  const js = await read('src/library/library.js');
+  const js = await read('extension/src/library/library.js');
   assert.match(js, /import \{[^}]*hasDirectoryPicker[^}]*\} from '\.\.\/lib\/vaultfs\.js'/s);
   assert.match(js, /import \{[^}]*readFileText[^}]*\} from '\.\.\/lib\/vaultfs\.js'/s);
   assert.match(js, /from '\.\.\/lib\/sync\.js'/);

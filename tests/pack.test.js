@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromiumManifest, firefoxManifest } from '../scripts/manifest.mjs';
 
-const base = JSON.parse(await readFile(new URL('../manifest.json', import.meta.url), 'utf8'));
+const base = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
 
 test('the chromium manifest is unchanged', () => {
   assert.deepEqual(chromiumManifest(base), base);

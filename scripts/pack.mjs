@@ -11,7 +11,14 @@ import { makeZip } from './zip.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const dist = join(root, 'dist');
-const COPY = ['src', 'icons', 'obsidian', 'LICENSE', 'README.md'];
+// [source relative to the repo root, path inside the built extension]
+const COPY = [
+  ['extension/src', 'src'],
+  ['extension/icons', 'icons'],
+  ['obsidian', 'obsidian'],
+  ['LICENSE', 'LICENSE'],
+  ['README.md', 'README.md'],
+];
 
 async function collect(dir, base, out = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -26,8 +33,8 @@ async function build(name, manifest, base) {
   const target = join(dist, name);
   await rm(target, { recursive: true, force: true });
   await mkdir(target, { recursive: true });
-  for (const item of COPY) {
-    await cp(join(root, item), join(target, item), { recursive: true });
+  for (const [from, to] of COPY) {
+    await cp(join(root, from), join(target, to), { recursive: true });
   }
   await writeFile(join(target, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -44,7 +51,7 @@ async function build(name, manifest, base) {
 }
 
 export async function packCli(which) {
-  const base = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
+  const base = JSON.parse(await readFile(join(root, 'extension', 'manifest.json'), 'utf8'));
   const targets = which ? [which] : ['chromium', 'firefox'];
   for (const target of targets) {
     if (target === 'chromium') {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionOptions, filterCollectionOptions } from '../src/lib/ui.js';
+import { collectionOptions, filterCollectionOptions } from '../extension/src/lib/ui.js';
 
 test('collection options show the full nested path', () => {
   const index = {

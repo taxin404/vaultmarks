@@ -11,8 +11,8 @@ rm -rf /tmp/vaultmarks-test-vault
 mkdir -p /tmp/vaultmarks-test-vault/Bookmarks
 cp -a "/home/taxin/Documents/notes/Bookmarks/." /tmp/vaultmarks-test-vault/Bookmarks/
 chromium --user-data-dir=/tmp/vaultmarks-chromium \
-  --disable-extensions-except=/home/taxin/Work/vaultmarks \
-  --load-extension=/home/taxin/Work/vaultmarks https://example.com
+  --disable-extensions-except=/home/taxin/Work/vaultmarks/extension \
+  --load-extension=/home/taxin/Work/vaultmarks/extension https://example.com
 ```
 
 Load unpacked from `chrome://extensions` if the flag is not used.

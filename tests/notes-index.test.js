@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildIndex, filterNotes, sortNewest, sortNotes, normalizeUrl, domainOf,
   findByUrl, formatDate, obsidianUri, BASE_TAG, tagsFromText,
-} from '../src/lib/notes.js';
+} from '../extension/src/lib/notes.js';
 
 const note = (over) => ({
   key: 'X.md', dir: '', filename: 'X.md', title: '', url: '', created: '',

@@ -5,7 +5,7 @@ import {
   normalizeMeta, isSavableUrl, savePrefill, preferredPageUrl,
   findVideoObject, structuredMeta, siteMeta, xPostTextFromTitle, cleanFacebookTitle,
   jsonLdGeneralMeta, needsVideoWait, selectJsonLd, youtubeVideoMeta, youtubeTitlePending,
-} from '../src/lib/capture.js';
+} from '../extension/src/lib/capture.js';
 
 test('normalizeMeta resolves images, caps descriptions and falls back to the host', () => {
   const meta = normalizeMeta({
@@ -258,7 +258,7 @@ test('a stale JSON-LD block cannot refill the previous video description', () =>
 });
 
 test('the page reader reports the browser title and og:url', () => {
-  const source = readFileSync(new URL('../src/lib/capture.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../extension/src/lib/capture.js', import.meta.url), 'utf8');
   assert.match(source, /documentTitle: document\.title/);
   assert.match(source, /ogUrl: meta\('meta\[property="og:url"\]'\)/);
   assert.match(source, /youtubeVideoMeta\(siteMeta\(structuredMeta\(raw, pageUrl\), pageUrl\), pageUrl\)/);
@@ -289,7 +289,7 @@ test('structuredMeta never keeps metadata from the previous video', () => {
 });
 
 test('the injected page reader keeps general JSON-LD, not only video data', () => {
-  const source = readFileSync(new URL('../src/lib/capture.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../extension/src/lib/capture.js', import.meta.url), 'utf8');
   assert.match(
     source,
     /text\.includes\('VideoObject'\) \|\| text\.includes\('"description"'\) \|\| text\.includes\('"image"'\)/,

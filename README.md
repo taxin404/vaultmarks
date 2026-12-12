@@ -72,8 +72,8 @@ Obsidian Sync, git or any backup tool carries it.
    ```
 
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and select the folder that contains
-   `manifest.json` (the repository root).
+3. Click **Load unpacked** and select the `extension/` folder (it contains
+   `manifest.json`).
 
 After pulling an update, press the reload icon on the extension card and
 reopen the panel.
@@ -396,10 +396,11 @@ the same license.
 
 | Path | Contents |
 | --- | --- |
-| `manifest.json` | MV3 manifest; no background worker, host permissions for links pasted into **+**. |
-| `src/library/` | The panel/tab page: HTML, CSS and the UI logic. |
-| `src/lib/` | Note parsing and surgical writing, indexing and search, paths, File System Access, capture. |
-| `icons/` | Toolbar and store icons. |
+| `extension/` | The browser extension: one codebase that builds for Chromium and Firefox. |
+| `extension/manifest.json` | Chromium MV3 manifest; no background worker, host permissions for links pasted into **+**. |
+| `extension/src/library/` | The panel/tab page: HTML, CSS and the UI logic. |
+| `extension/src/lib/` | Note parsing and surgical writing, indexing and search, paths, File System Access and OPFS storage, capture and Sync. |
+| `extension/icons/` | Toolbar and store icons. |
 | `obsidian/` | The DataviewJS viewer page. |
 | `tests/` | `node --test` suites. |
 | `scripts/` | `pack.mjs` per-browser build, manifest builders, store-only ZIP writer. |
@@ -407,9 +408,9 @@ the same license.
 
 ## Development
 
-There is no build step to run the extension. Edit the files, press the reload
-icon on the extension card in `chrome://extensions`, and reopen the panel; the
-tab view reloads with it.
+There is no build step to run the extension. Edit the files under `extension/`,
+press the reload icon on the extension card in `chrome://extensions`, and reopen
+the panel; the tab view reloads with it.
 
 For Firefox, `npm run pack:firefox` builds `dist/firefox/` and a `.xpi`;
 Chromium packaging is `npm run pack`.

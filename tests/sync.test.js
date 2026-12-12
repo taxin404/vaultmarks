@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeSegment, sanitizePath, pushNotes, importNotes } from '../src/lib/sync.js';
+import { sanitizeSegment, sanitizePath, pushNotes, importNotes } from '../extension/src/lib/sync.js';
 
 const NOTE = (url) =>
   ['---', `url: "${url}"`, 'tags:', '  - "bookmarks"', '---', '', 'Body.', ''].join('\n');

@@ -180,8 +180,8 @@ globalThis.indexedDB = {
   },
 };
 
-const vaultfs = await import('../src/lib/vaultfs.js');
-const { createNoteText } = await import('../src/lib/markdown.js');
+const vaultfs = await import('../extension/src/lib/vaultfs.js');
+const { createNoteText } = await import('../extension/src/lib/markdown.js');
 
 const roots = [];
 

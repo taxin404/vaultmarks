@@ -9,7 +9,7 @@ globalThis.browser = {
   },
 };
 
-const { faviconUrl } = await import('../src/lib/ui.js');
+const { faviconUrl } = await import('../extension/src/lib/ui.js');
 
 test('faviconUrl is empty when the manifest has no favicon permission', () => {
   assert.equal(faviconUrl('https://example.com', 32), '');
