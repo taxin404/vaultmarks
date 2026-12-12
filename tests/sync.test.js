@@ -63,3 +63,28 @@ test('importNotes imports a flat note at the store root', async () => {
   assert.deepEqual(written, [['', 'Alpha', NOTE('https://alpha.example')]]);
   assert.deepEqual(result, { added: 1, skipped: 0 });
 });
+test('sanitizeSegment keeps the .md suffix when a title hits the length cap', () => {
+  const out = sanitizeSegment(`${'x'.repeat(200)}.md`);
+  assert.ok(out.length <= 120, `length ${out.length}`);
+  assert.ok(out.endsWith('.md'), out.slice(-10));
+  assert.equal(out, `${'x'.repeat(117)}.md`);
+});
+
+test('sanitizeSegment does not split a surrogate pair when truncating', () => {
+  const out = sanitizeSegment(`${'😀'.repeat(200)}.md`);
+  assert.ok(out.endsWith('.md'));
+  assert.ok([...out].length <= 120);
+  assert.ok(!/[\uD800-\uDBFF]$/.test(out.replace(/\.md$/, '')), 'lone high surrogate');
+});
+
+test('pushNotes disambiguates notes that sanitize to the same filename', async () => {
+  const calls = [];
+  const result = await pushNotes([{ key: 'A:B.md' }, { key: 'A*B.md' }], {
+    readText: async () => 'x',
+    download: async ({ filename }) => {
+      calls.push(filename);
+    },
+  });
+  assert.equal(result.pushed, 2);
+  assert.deepEqual(calls, ['A-B.md', 'A-B (2).md']);
+});

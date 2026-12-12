@@ -571,3 +571,36 @@ test('openOpfsStore creates the Firefox store and returns its settings', async (
   const store = await fakeRoot.getDirectoryHandle('Vaultmarks');
   assert.equal(store.kind, 'directory');
 });
+
+test('the OPFS backend runs end-to-end with no picker and no stored record', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'vaultmarks-opfs-e2e-'));
+  roots.push(root);
+  const fakeRoot = new FakeDir(root);
+  const hadPicker = 'showDirectoryPicker' in globalThis;
+  const originalPicker = globalThis.showDirectoryPicker;
+  const originalNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  currentHandle = null;
+  delete globalThis.showDirectoryPicker;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { storage: { getDirectory: async () => fakeRoot } },
+  });
+  try {
+    const settings = await vaultfs.pickStore();
+    assert.equal(settings.storeLabel, 'Vaultmarks (this browser)');
+    assert.equal(settings.storePath, '');
+
+    await vaultfs.writeNewFile('', 'Gamma', ALPHA.replace('title: "Alpha"', 'title: "Gamma"'));
+    const read = await vaultfs.readFileText('Gamma.md');
+    assert.match(read.text, /title: "Gamma"/);
+
+    const scan = await vaultfs.scanStore();
+    assert.ok(scan.notes.some((note) => note.key === 'Gamma.md'));
+  } finally {
+    if (originalNav) Object.defineProperty(globalThis, 'navigator', originalNav);
+    else delete globalThis.navigator;
+    if (hadPicker) globalThis.showDirectoryPicker = originalPicker;
+    else delete globalThis.showDirectoryPicker;
+    currentHandle = null;
+  }
+});

@@ -282,7 +282,7 @@ additive and keyed by URL: notes whose URL is already present are skipped, so
 nothing is overwritten. Nested collections are recreated from the folder tree.
 
 **Storage durability.** Firefox can evict extension storage under disk
-pressure. On first setup Vaultmarks asks for persistent storage, and
+pressure. On first setup Vaultmarks requests persistent storage, and
 **Settings → Sync** shows whether it was granted with a **Request persistence**
 button. A Push to a real vault is the durable copy; treat the in-extension
 store as a working copy.

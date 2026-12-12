@@ -112,4 +112,6 @@ test('the Firefox build auto-creates the store and wires Sync', async () => {
   assert.match(js, /async function pushAll\(/);
   assert.match(js, /function promptImport\(/);
   assert.match(js, /includes\('downloads'\)/);
+  assert.match(js, /from '\.\.\/lib\/persist\.js'/);
+  assert.match(js, /requestPersistence\(/);
 });

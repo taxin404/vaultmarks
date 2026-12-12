@@ -15,6 +15,7 @@ test('the firefox manifest swaps permissions and adds a permanent gecko id', () 
   assert.deepEqual(m.browser_specific_settings.gecko, {
     id: 'vaultmarks@taxin404',
     strict_min_version: '115.0',
+    data_collection_permissions: { required: ['none'] },
   });
   assert.equal(m.manifest_version, 3);
   assert.equal(m.action.default_popup, 'src/library/library.html');

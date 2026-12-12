@@ -12,6 +12,9 @@ export function firefoxManifest(base) {
     gecko: {
       id: 'vaultmarks@taxin404',
       strict_min_version: '115.0',
+      // AMO refuses new submissions without a data-collection declaration.
+      // Vaultmarks uploads nothing, so it collects no data.
+      data_collection_permissions: { required: ['none'] },
     },
   };
   return manifest;

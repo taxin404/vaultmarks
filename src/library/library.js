@@ -20,6 +20,7 @@ import {
   hasDirectoryPicker,
 } from '../lib/vaultfs.js';
 import { pushNotes, importNotes, downloadMarkdown } from '../lib/sync.js';
+import { requestPersistence, isPersisted } from '../lib/persist.js';
 import { buildIndex, filterNotes, sortNotes, formatDate, domainOf, obsidianUri, findByUrl, BASE_TAG, tagsFromText } from '../lib/notes.js';
 import { createNoteText, filenameBase } from '../lib/markdown.js';
 import { faviconSources, faviconLetter } from '../lib/favicon.js';
@@ -1203,13 +1204,7 @@ function hasDownloadsPermission() {
 async function updateSyncStatus() {
   const node = el('sync-status');
   if (!node) return;
-  let persisted = false;
-  try {
-    persisted =
-      typeof navigator.storage?.persisted === 'function' ? await navigator.storage.persisted() : false;
-  } catch {
-    persisted = false;
-  }
+  const persisted = await isPersisted();
   node.replaceChildren(
     h('span', {
       text: persisted
@@ -1222,11 +1217,8 @@ async function updateSyncStatus() {
           type: 'button',
           text: 'Request persistence',
           onclick: async () => {
-            try {
-              if (typeof navigator.storage?.persist === 'function') await navigator.storage.persist();
-            } finally {
-              updateSyncStatus();
-            }
+            await requestPersistence();
+            updateSyncStatus();
           },
         }),
   );
@@ -1700,6 +1692,7 @@ async function init() {
     } else {
       await chooseFolder();
       if (state.settings?.storeLabel) {
+        await requestPersistence();
         toast('Library ready — use Settings → Sync to import your vault.', 'info');
       }
     }

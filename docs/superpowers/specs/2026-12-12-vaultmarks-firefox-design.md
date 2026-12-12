@@ -243,6 +243,9 @@ add-on. Consequences for the plan:
   `dist/vaultmarks-<version>.xpi` for upload to AMO's unlisted signing flow.
 - `browser_specific_settings.gecko.id` is a stable, permanent id (for example
   `vaultmarks@taxin404`) so the origin/storage stays the same across updates.
+- `browser_specific_settings.gecko.data_collection_permissions` is
+  `{ required: ["none"] }`: Vaultmarks uploads nothing, and AMO refuses to sign
+  new submissions without this declaration.
 - README: install = upload the `.xpi` to AMO for signing once, then install the
   signed file; subsequent updates repeat it. `about:debugging` temporary loading
   stays a dev-only note with an explicit "OPFS may be cleared on restart"

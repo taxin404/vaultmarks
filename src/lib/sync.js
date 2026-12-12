@@ -9,9 +9,16 @@ const ILLEGAL = /[|"*?:<>]/g;
 const CONTROL = /[\u0000-\u001f\u007f]/g;
 const MAX_SEGMENT = 120;
 
+function truncatePoints(value, max) {
+  const points = Array.from(value);
+  return points.length <= max ? value : points.slice(0, max).join('');
+}
+
 // downloads.download() rejects Windows-illegal characters, control characters,
 // and path components that start with a dot or end with a dot/space, so every
-// segment is normalised before it leaves the extension.
+// segment is normalised before it leaves the extension. The `.md` suffix is
+// preserved and the cap applies to the stem, so a long title never loses its
+// extension.
 export function sanitizeSegment(name) {
   let out = String(name ?? '')
     .replace(CONTROL, '-')
@@ -20,8 +27,15 @@ export function sanitizeSegment(name) {
     .replace(/\s+/g, ' ')
     .trim();
   out = out.replace(/^\.+/, '').replace(/[. ]+$/g, '');
-  if (out.length > MAX_SEGMENT) out = out.slice(0, MAX_SEGMENT).replace(/[. ]+$/g, '');
-  return out === '' ? 'untitled' : out;
+
+  const suffix = /\.md$/i.test(out) ? out.slice(-3) : '';
+  let stem = suffix ? out.slice(0, -3) : out;
+  stem = stem.replace(/[. ]+$/g, '');
+  if (Array.from(stem).length + suffix.length > MAX_SEGMENT) {
+    stem = truncatePoints(stem, MAX_SEGMENT - suffix.length).replace(/[. ]+$/g, '');
+  }
+  const result = stem + suffix;
+  return result === '' || result === suffix ? 'untitled' : result;
 }
 
 export function sanitizePath(path) {
@@ -49,11 +63,15 @@ export async function pushNotes(notes, { readText, download, onProgress } = {}) 
   let pushed = 0;
   const failed = [];
   const list = notes ?? [];
+  const used = new Set();
   for (let index = 0; index < list.length; index += 1) {
     const note = list[index];
     try {
       const text = await readText(note.key);
-      await download({ filename: sanitizePath(note.key), text });
+      let filename = sanitizePath(note.key);
+      if (used.has(filename.toLowerCase())) filename = uniqueDownloadName(filename, used);
+      used.add(filename.toLowerCase());
+      await download({ filename, text });
       pushed += 1;
     } catch (error) {
       failed.push({ key: note.key, error });
@@ -61,6 +79,17 @@ export async function pushNotes(notes, { readText, download, onProgress } = {}) 
     if (onProgress) onProgress(index + 1, list.length);
   }
   return { pushed, failed };
+}
+
+// Two different note keys can sanitize to the same filename (A:B.md and A*B.md
+// both become A-B.md). Keep them apart so Push never overwrites within a batch.
+function uniqueDownloadName(filename, used) {
+  const stem = filename.replace(/\.md$/i, '');
+  for (let n = 2; n < 10000; n += 1) {
+    const candidate = `${stem} (${n}).md`;
+    if (!used.has(candidate.toLowerCase())) return candidate;
+  }
+  return filename;
 }
 
 // entries: [{ path, text }] from a <input webkitdirectory> read. The first path
