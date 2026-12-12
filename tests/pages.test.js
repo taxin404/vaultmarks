@@ -103,3 +103,13 @@ test('the panel offers a back-to-top button', async () => {
   assert.match(css, /\.to-top\s*\{[^}]*position:\s*fixed/);
   assert.match(css, /\.to-top\s*\{[^}]*border-radius:\s*50%/);
 });
+
+test('the Firefox build auto-creates the store and wires Sync', async () => {
+  const js = await read('src/library/library.js');
+  assert.match(js, /import \{[^}]*hasDirectoryPicker[^}]*\} from '\.\.\/lib\/vaultfs\.js'/s);
+  assert.match(js, /import \{[^}]*readFileText[^}]*\} from '\.\.\/lib\/vaultfs\.js'/s);
+  assert.match(js, /from '\.\.\/lib\/sync\.js'/);
+  assert.match(js, /async function pushAll\(/);
+  assert.match(js, /function promptImport\(/);
+  assert.match(js, /includes\('downloads'\)/);
+});

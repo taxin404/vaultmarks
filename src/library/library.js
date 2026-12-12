@@ -16,7 +16,10 @@ import {
   moveFile,
   trashFile,
   writeNewFile,
+  readFileText,
+  hasDirectoryPicker,
 } from '../lib/vaultfs.js';
+import { pushNotes, importNotes, downloadMarkdown } from '../lib/sync.js';
 import { buildIndex, filterNotes, sortNotes, formatDate, domainOf, obsidianUri, findByUrl, BASE_TAG, tagsFromText } from '../lib/notes.js';
 import { createNoteText, filenameBase } from '../lib/markdown.js';
 import { faviconSources, faviconLetter } from '../lib/favicon.js';
@@ -1193,8 +1196,126 @@ async function reconnect() {
   }
 }
 
+function hasDownloadsPermission() {
+  return (api.runtime.getManifest()?.permissions ?? []).includes('downloads');
+}
+
+async function updateSyncStatus() {
+  const node = el('sync-status');
+  if (!node) return;
+  let persisted = false;
+  try {
+    persisted =
+      typeof navigator.storage?.persisted === 'function' ? await navigator.storage.persisted() : false;
+  } catch {
+    persisted = false;
+  }
+  node.replaceChildren(
+    h('span', {
+      text: persisted
+        ? 'Storage: persistent — the browser will keep your library.'
+        : 'Storage: best-effort — the browser may clear it. Push to keep a vault copy.',
+    }),
+    persisted
+      ? null
+      : h('button', {
+          type: 'button',
+          text: 'Request persistence',
+          onclick: async () => {
+            try {
+              if (typeof navigator.storage?.persist === 'function') await navigator.storage.persist();
+            } finally {
+              updateSyncStatus();
+            }
+          },
+        }),
+  );
+  node.hidden = false;
+}
+
+async function pushAll() {
+  if (!state.index) await refresh();
+  const notes = state.index?.notes ?? [];
+  if (notes.length === 0) {
+    toast('Nothing to push yet', 'info');
+    return;
+  }
+  toast(`Pushing ${notes.length} notes…`, 'info');
+  const { pushed, failed } = await pushNotes(notes, {
+    readText: async (key) => (await readFileText(key)).text,
+    download: downloadMarkdown,
+  });
+  const suffix = failed.length > 0 ? `, ${failed.length} failed` : '';
+  toast(`Pushed ${pushed} notes${suffix}`, failed.length > 0 ? 'error' : 'success');
+}
+
+function promptImport() {
+  const input = h('input', { type: 'file', webkitdirectory: true, multiple: true });
+  input.style.display = 'none';
+  document.body.append(input);
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    input.remove();
+    const entries = [];
+    for (const file of files) {
+      if (!/\.md$/i.test(file.name)) continue;
+      entries.push({ path: file.webkitRelativePath || file.name, text: await file.text() });
+    }
+    if (entries.length === 0) {
+      toast('No Markdown notes in that folder', 'info');
+      return;
+    }
+    const { added, skipped } = await importNotes(entries, {
+      hasUrl: (url) => Boolean(findByUrl(state.index, url)),
+      write: (dir, base, text) => writeNewFile(dir, base, text),
+    });
+    toast(
+      `Imported ${added}${skipped > 0 ? `, skipped ${skipped}` : ''}`,
+      added > 0 ? 'success' : 'info',
+    );
+    await refresh();
+  });
+  input.click();
+}
+
 function renderSettings() {
-  el('settings-body').replaceChildren(
+  const sync = hasDownloadsPermission();
+  const sections = [];
+  if (sync) {
+    sections.push(
+      h(
+        'div',
+        { className: 'settings-sync' },
+        h('h3', { text: 'Sync to your vault' }),
+        h('p', {
+          className: 'muted',
+          text: 'Firefox cannot write to a folder you pick. Point Firefox’s download folder at your vault, then Push to write the notes as .md files. Import a vault folder to bring notes back in.',
+        }),
+        h(
+          'div',
+          { className: 'actions' },
+          h('button', {
+            type: 'button',
+            text: 'Push to vault',
+            onclick: () => {
+              el('settings').close();
+              pushAll();
+            },
+          }),
+          h('button', {
+            type: 'button',
+            text: 'Import folder',
+            onclick: () => {
+              el('settings').close();
+              promptImport();
+            },
+          }),
+        ),
+        h('p', { className: 'muted', id: 'sync-status', text: 'Storage: checking…', hidden: true }),
+      ),
+    );
+  }
+  sections.push(
     h(
       'dl',
       { className: 'settings-list' },
@@ -1205,17 +1326,20 @@ function renderSettings() {
       h('dt', { text: 'Version' }),
       h('dd', { text: api.runtime.getManifest().version }),
     ),
-    h(
-      'div',
-      { className: 'actions' },
-      h('button', {
-        type: 'button',
-        text: 'Rescan',
-        onclick: () => {
-          el('settings').close();
-          refresh();
-        },
-      }),
+  );
+
+  const actions = [
+    h('button', {
+      type: 'button',
+      text: 'Rescan',
+      onclick: () => {
+        el('settings').close();
+        refresh();
+      },
+    }),
+  ];
+  if (hasDirectoryPicker()) {
+    actions.push(
       h('button', {
         type: 'button',
         text: 'Change folder',
@@ -1224,9 +1348,13 @@ function renderSettings() {
           chooseFolder();
         },
       }),
-      h('button', { type: 'button', text: 'Close', onclick: () => el('settings').close() }),
-    ),
-  );
+    );
+  }
+  actions.push(h('button', { type: 'button', text: 'Close', onclick: () => el('settings').close() }));
+  sections.push(h('div', { className: 'actions' }, ...actions));
+
+  el('settings-body').replaceChildren(...sections);
+  if (sync) updateSyncStatus();
 }
 
 let dragPath = null;
@@ -1567,7 +1695,14 @@ async function init() {
   state.sort = ['newest', 'oldest', 'title'].includes(state.settings.sort) ? state.settings.sort : 'newest';
   el('sort').value = state.sort;
   if (!state.settings.storeLabel) {
-    showOnboarding();
+    if (hasDirectoryPicker()) {
+      showOnboarding();
+    } else {
+      await chooseFolder();
+      if (state.settings?.storeLabel) {
+        toast('Library ready — use Settings → Sync to import your vault.', 'info');
+      }
+    }
     return;
   }
 

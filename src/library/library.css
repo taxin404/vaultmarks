@@ -1083,3 +1083,9 @@ html.panel #list {
   min-height: 0;
   overflow-y: auto;
 }
+
+/* Firefox Sync section in Settings */
+.settings-sync { margin-bottom: 16px; }
+.settings-sync h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.settings-sync p { margin: 0 0 10px; }
+.settings-sync #sync-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
