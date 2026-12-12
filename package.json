@@ -4,5 +4,10 @@
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
-  "scripts": { "test": "node --test tests/" }
+  "scripts": {
+    "test": "node --test tests/",
+    "pack": "node scripts/pack.mjs chromium",
+    "pack:firefox": "node scripts/pack.mjs firefox",
+    "pack:all": "node scripts/pack.mjs"
+  }
 }
