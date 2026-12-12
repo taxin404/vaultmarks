@@ -56,11 +56,12 @@ Obsidian Sync, git or any backup tool carries it.
 
 ## Requirements
 
-- Chromium 128+ (developed and tested on Chromium 155). The File System
-  Access API is required; Firefox and Safari are not supported.
-- An Obsidian vault folder. Vaultmarks uses the `Bookmarks` subfolder inside
-  the folder you pick when it exists.
-- Node.js 20+ — only needed to run the tests.
+- Chromium 128+ (developed and tested on Chromium 155), **or Firefox 115+**.
+  Chromium uses the File System Access API and a folder you pick; Firefox uses
+  the extension's private store plus **Sync** (see [Firefox](#firefox)).
+- On Chromium, an Obsidian vault folder. Vaultmarks uses the `Bookmarks`
+  subfolder inside the folder you pick when it exists.
+- Node.js 20+ — only needed for the tests and packaging.
 
 ## Install
 
@@ -76,6 +77,26 @@ Obsidian Sync, git or any backup tool carries it.
 
 After pulling an update, press the reload icon on the extension card and
 reopen the panel.
+
+### Firefox
+
+Firefox has no File System Access API, so the library lives in the extension's
+private storage and **Sync** moves notes to and from your vault.
+
+```bash
+npm run pack:firefox
+```
+
+That writes `dist/firefox/` and `dist/vaultmarks-firefox-<version>.xpi`. Upload
+the `.xpi` once to [addons.mozilla.org](https://addons.mozilla.org/developers/)
+for **unlisted** signing (no public listing), then install the signed file from
+`about:addons` → gear → **Install Add-on From File…**. The permanent id
+(`vaultmarks@taxin404`) keeps the stored library across restarts and updates.
+
+For quick iteration, open `about:debugging#/runtime/this-firefox` → **Load
+Temporary Add-on** → `dist/firefox/manifest.json`. A temporary add-on is removed
+when Firefox restarts and its storage may be cleared, so use it only for
+testing.
 
 ## First run
 
@@ -99,6 +120,10 @@ Chrome files the grant under the folder you picked, so that old record could
 never match it and reconnected on every launch. On the first launch after
 updating, the banner asks once to **Choose vault folder**; after that the
 grant is remembered. A flat vault needs no action.
+
+**Firefox first run** has no folder to choose: the store is created inside the
+extension automatically and the library opens empty. Use **Settings → Sync →
+Import folder** to bring in an existing vault.
 
 ## Usage
 
@@ -232,6 +257,43 @@ Lightweight, self-hosted Bitwarden-compatible password manager server.
 - Notes with dot-prefixed names or folders are ignored, as are any files that
   are not `.md` or that have no `url`.
 
+## Firefox
+
+Firefox does not implement the File System Access API, so it cannot write to a
+folder you pick. Vaultmarks keeps the library in the extension's private
+storage instead, and two actions in **Settings → Sync** move notes across the
+gap. Everything else — the panel, the tab, search, collections, editing,
+trash — works as on Chromium.
+
+**First run.** There is no folder to choose: the store is created inside the
+extension and the library opens empty. Use **Import folder** to bring in an
+existing vault (pick its `Bookmarks` folder).
+
+**Push to vault.** Writes every note as a `.md` file into the browser's
+download folder, rebuilding your collections as folders. Point Firefox's
+download folder at your vault (or the `Bookmarks` folder inside it) and turn
+off *Always ask you where to save files* (Settings → General → Files and
+Applications). Later pushes overwrite notes in place. Notes you delete or
+rename in the library stay in the vault, because the downloads API cannot
+delete files.
+
+**Import folder.** Reads a real vault folder back into the library. Import is
+additive and keyed by URL: notes whose URL is already present are skipped, so
+nothing is overwritten. Nested collections are recreated from the folder tree.
+
+**Storage durability.** Firefox can evict extension storage under disk
+pressure. On first setup Vaultmarks asks for persistent storage, and
+**Settings → Sync** shows whether it was granted with a **Request persistence**
+button. A Push to a real vault is the durable copy; treat the in-extension
+store as a working copy.
+
+### Install
+
+Build with `npm run pack:firefox`, upload the resulting
+`dist/vaultmarks-firefox-<version>.xpi` to addons.mozilla.org once for unlisted
+signing, then install the signed file. The permanent id keeps the stored
+library across restarts and updates.
+
 ## Browse the library inside Obsidian
 
 `obsidian/vaultmarks.md` is a DataviewJS page that renders the same
@@ -282,8 +344,9 @@ in the first line of the block (`dv.pages('"Bookmarks"')`).
 | --- | --- |
 | `activeTab` + `scripting` | Read the title, description, image and favicon of the page you are on, only when you press **Save page** in the panel. |
 | `host_permissions` (`http`, `https`) | Fetch a link you paste into **+** so its title, description, cover and favicon can be filled. |
-| `favicon` | Show site icons from Chromium's cache for notes that have no cover. |
-| `storage` | Remember the folder handle and small settings (last collection, store label). |
+| `favicon` (Chromium only) | Show site icons from Chromium's cache for notes that have no cover. |
+| `storage` | Remember small settings (last collection, store label); on Chromium, the folder handle. |
+| `downloads` (Firefox only) | Write notes into your vault folder from **Sync → Push**. |
 
 There is no background service worker. Host access is used only for a URL you
 paste into the quick-add panel; pages you browse are not collected in the
@@ -291,12 +354,13 @@ background.
 
 ## Storage guarantees
 
-- Vaultmarks reads and writes **only** inside the folder you pick. Nothing is
-  uploaded anywhere.
+- On Chromium, Vaultmarks reads and writes **only** inside the folder you pick.
+  On Firefox it writes to the extension's private store and, only when you
+  press **Push**, to the download folder. Nothing is uploaded anywhere.
 - Deletes go to `<store>/.vaultmarks-trash/` as
   `ISO-timestamp--original-name.md`.
-- `chrome.storage` holds only the folder handle and settings; the vault is
-  the single source of truth.
+- Extension storage holds only settings (and, on Chromium, the folder handle);
+  the notes are the source of truth. On Firefox, Sync keeps a vault copy.
 - Every bookmark is a plain file, so Obsidian Sync, git, Syncthing or any
   backup tool works unchanged. Uninstalling the extension or revoking the
   folder grant leaves every note in place.
@@ -313,6 +377,9 @@ background.
 | **Open in Obsidian** does nothing | Obsidian must be installed and registered for `obsidian://` links in that browser. |
 | The viewer note shows the code block instead of the library | Enable Dataview, then turn on **Enable JavaScript Queries** in its settings. |
 | The viewer shows "0 bookmarks" | The notes are not in a top-level `Bookmarks` folder; point `dv.pages('"Bookmarks"')` at your store. |
+| Firefox shows an empty library | The store is empty. Use **Settings → Sync → Import folder** and pick your vault's `Bookmarks` folder. |
+| **Push to vault** writes to Downloads, not my vault | Set Firefox's download folder to your vault and turn off "Always ask you where to save files". |
+| Firefox lost notes after a restart | A temporary add-on does not persist. Install the signed `.xpi`; use **Request persistence** in Settings → Sync. |
 
 ## License
 
@@ -335,13 +402,17 @@ the same license.
 | `icons/` | Toolbar and store icons. |
 | `obsidian/` | The DataviewJS viewer page. |
 | `tests/` | `node --test` suites. |
+| `scripts/` | `pack.mjs` per-browser build, manifest builders, store-only ZIP writer. |
 | `docs/` | Design notes, the manual test checklist, and `docs/brand/` with the logo assets, screenshots and guide. |
 
 ## Development
 
-There is no build step. Edit the files, press the reload icon on the
-extension card in `chrome://extensions`, and reopen the panel; the tab view
-reloads with it.
+There is no build step to run the extension. Edit the files, press the reload
+icon on the extension card in `chrome://extensions`, and reopen the panel; the
+tab view reloads with it.
+
+For Firefox, `npm run pack:firefox` builds `dist/firefox/` and a `.xpi`;
+Chromium packaging is `npm run pack`.
 
 ### Tests
 
@@ -352,7 +423,8 @@ npm test
 Plain `node --test` with no dependencies: manifest/permissions, note parsing
 (CRLF, BOM, quoted and inline tags, body-cover fallback), surgical patching,
 filenames, the index/search/date/URI helpers, page-metadata capture, and the
-extension pages (no inline scripts/handlers, wiring ids present).
+extension pages (no inline scripts/handlers, wiring ids present), the Sync
+helpers and the per-browser manifests.
 
 ### Manual checks
 

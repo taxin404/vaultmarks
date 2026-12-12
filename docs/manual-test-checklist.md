@@ -199,3 +199,32 @@ Load unpacked from `chrome://extensions` if the flag is not used.
 - [ ] Delete that bookmark from the library and confirm it is in
       `.vaultmarks-trash`.
 - [ ] Restart Chromium and confirm the reconnect path.
+
+## Firefox
+
+```bash
+npm run pack:firefox
+# about:debugging#/runtime/this-firefox -> Load Temporary Add-on -> dist/firefox/manifest.json
+```
+
+Or install the signed `.xpi` from `about:addons` (gear → **Install Add-on From
+File…**).
+
+- [ ] First open on Firefox shows an empty library, not a folder picker, and
+      **Settings → Sync** lists **Push to vault** and **Import folder**.
+- [ ] **Import folder** on the test vault's `Bookmarks` folder adds the notes
+      and nested collections; running Import again skips them (URL already
+      present) and adds nothing.
+- [ ] **Push to vault** with Firefox's download folder set to a test vault
+      writes one `.md` per note, rebuilding collection folders; the notes look
+      right in Obsidian.
+- [ ] Push again after editing a title: the vault file is updated and no
+      duplicate `(2)` file appears for an unchanged note.
+- [ ] A note whose title contains `: * ? " < > |` or a trailing dot still
+      pushes without an error.
+- [ ] Settings → Sync shows the persistence status; **Request persistence**
+      updates it.
+- [ ] Save page, quick-add, edit, move, delete, collections and drag-and-drop
+      all behave as in the Chromium checklist, against the Firefox store.
+- [ ] Restart Firefox with the signed build installed: the library is still
+      there.
