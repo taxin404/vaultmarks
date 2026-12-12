@@ -13,6 +13,7 @@ Vaultmarks is three deliverables:
 - **Install and use:** the root [`README.md`](../README.md).
 - **Manual test checklist:** [`manual-test-checklist.md`](manual-test-checklist.md) — the parts only a human in a browser can check (folder picker, real writes, the Firefox Sync flow, Obsidian rendering).
 - **Brand assets and voice rules:** [`brand/README.md`](brand/README.md).
+- **Publishing:** [`store-listing.md`](store-listing.md) (copy + permission justifications) and [`privacy-policy.md`](privacy-policy.md) (the live policy URL for both stores).
 
 ## Design record
 
