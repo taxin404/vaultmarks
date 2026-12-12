@@ -544,3 +544,30 @@ test('getStoredStore returns the grantable root, not the notes folder', async ()
 
   assert.equal(handle.name, basename(root));
 });
+
+test('hasDirectoryPicker reflects globalThis.showDirectoryPicker', () => {
+  const original = globalThis.showDirectoryPicker;
+  delete globalThis.showDirectoryPicker;
+  assert.equal(vaultfs.hasDirectoryPicker(), false);
+  globalThis.showDirectoryPicker = async () => null;
+  assert.equal(vaultfs.hasDirectoryPicker(), true);
+  if (original === undefined) delete globalThis.showDirectoryPicker;
+  else globalThis.showDirectoryPicker = original;
+});
+
+test('openOpfsStore creates the Firefox store and returns its settings', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'vaultmarks-opfs-'));
+  roots.push(root);
+  const fakeRoot = new FakeDir(root);
+
+  const settings = await vaultfs.openOpfsStore(fakeRoot);
+
+  assert.deepEqual(settings, {
+    vaultName: null,
+    storePath: '',
+    storeLabel: 'Vaultmarks (this browser)',
+    obsidianLinks: false,
+  });
+  const store = await fakeRoot.getDirectoryHandle('Vaultmarks');
+  assert.equal(store.kind, 'directory');
+});

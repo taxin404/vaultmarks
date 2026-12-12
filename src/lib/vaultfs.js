@@ -7,6 +7,7 @@ const DB_NAME = 'vaultmarks';
 const STORE_NAME = 'handles';
 const STORE_KEY = 'store';
 const TRASH_DIR = '.vaultmarks-trash';
+const OPFS_DIR = 'Vaultmarks';
 
 export class VaultError extends Error {
   constructor(code, message) {
@@ -75,7 +76,31 @@ async function readStoredStore() {
 }
 
 export async function getStoredStore() {
-  return (await readStoredStore())?.handle ?? null;
+  const stored = await readStoredStore();
+  if (stored) return stored.handle;
+  if (!hasDirectoryPicker()) return opfsStoreRoot();
+  return null;
+}
+
+// Chromium picks a folder on disk; Firefox has no picker, so the store lives in
+// the Origin Private File System, private to the extension.
+export function hasDirectoryPicker() {
+  return typeof globalThis.showDirectoryPicker === 'function';
+}
+
+async function opfsStoreRoot() {
+  const opfs = await globalThis.navigator.storage.getDirectory();
+  return opfs.getDirectoryHandle(OPFS_DIR, { create: true });
+}
+
+export async function openOpfsStore(rootHandle) {
+  await rootHandle.getDirectoryHandle(OPFS_DIR, { create: true });
+  return {
+    vaultName: null,
+    storePath: '',
+    storeLabel: 'Vaultmarks (this browser)',
+    obsidianLinks: false,
+  };
 }
 
 export async function isLegacyStoreRecord() {
@@ -100,6 +125,9 @@ async function putStoreHandle(handle) {
 }
 
 export async function pickStore() {
+  if (!hasDirectoryPicker()) {
+    return openOpfsStore(await globalThis.navigator.storage.getDirectory());
+  }
   let picked;
   try {
     picked = await showDirectoryPicker({ id: 'vaultmarks', mode: 'readwrite' });
@@ -143,7 +171,10 @@ export async function requestPermission(handle) {
 
 async function requireWritableStore() {
   const stored = await readStoredStore();
-  if (!stored) throw new VaultError('no-store');
+  if (!stored) {
+    if (!hasDirectoryPicker()) return opfsStoreRoot();
+    throw new VaultError('no-store');
+  }
   if ((await permissionOf(stored.handle)) !== 'granted') {
     throw new VaultError('needs-permission', 'Folder access needs to be granted again');
   }
