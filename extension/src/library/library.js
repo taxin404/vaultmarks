@@ -1241,33 +1241,70 @@ async function pushAll() {
   toast(`Pushed ${pushed} notes${suffix}`, failed.length > 0 ? 'error' : 'success');
 }
 
-function promptImport() {
-  const input = h('input', { type: 'file', webkitdirectory: true, multiple: true });
-  input.style.display = 'none';
-  document.body.append(input);
-  input.addEventListener('change', async () => {
-    const files = [...input.files];
-    input.remove();
-    const entries = [];
-    for (const file of files) {
-      if (!/\.md$/i.test(file.name)) continue;
-      entries.push({ path: file.webkitRelativePath || file.name, text: await file.text() });
-    }
-    if (entries.length === 0) {
-      toast('No Markdown notes in that folder', 'info');
-      return;
-    }
-    const { added, skipped } = await importNotes(entries, {
-      hasUrl: (url) => Boolean(findByUrl(state.index, url)),
-      write: (dir, base, text) => writeNewFile(dir, base, text),
-    });
-    toast(
-      `Imported ${added}${skipped > 0 ? `, skipped ${skipped}` : ''}`,
-      added > 0 ? 'success' : 'info',
-    );
-    await refresh();
+// Opens a folder picker and returns [{ path, text }] for every .md file, or []
+// when the user cancels. The first path segment is the picked folder name.
+function pickMarkdownEntries() {
+  return new Promise((resolve) => {
+    const input = h('input', { type: 'file', webkitdirectory: true, multiple: true });
+    input.style.display = 'none';
+    document.body.append(input);
+    let settled = false;
+    const finish = async (files) => {
+      if (settled) return;
+      settled = true;
+      input.remove();
+      const entries = [];
+      for (const file of files) {
+        if (!/\.md$/i.test(file.name)) continue;
+        entries.push({ path: file.webkitRelativePath || file.name, text: await file.text() });
+      }
+      resolve(entries);
+    };
+    input.addEventListener('change', () => finish([...input.files]));
+    // A cancelled picker returns focus without firing `change`.
+    window.addEventListener('focus', () => setTimeout(() => finish([...input.files]), 400), { once: true });
+    input.click();
   });
-  input.click();
+}
+
+async function importFromFolder() {
+  const entries = await pickMarkdownEntries();
+  if (entries.length === 0) return { added: 0, skipped: 0, canceled: true };
+  const { added, skipped } = await importNotes(entries, {
+    hasUrl: (url) => Boolean(findByUrl(state.index, url)),
+    write: (dir, base, text) => writeNewFile(dir, base, text),
+  });
+  return { added, skipped, canceled: false };
+}
+
+// First run on Firefox: pick the vault folder once and import it, then use the
+// library. Firefox cannot write to the picked folder, so Sync pushes changes.
+async function setupFromFolder() {
+  const result = await importFromFolder();
+  if (result.canceled) return;
+  state.settings = await saveSettings({ vaultName: null, storePath: '', storeLabel: 'Vaultmarks (Firefox)', obsidianLinks: false });
+  await requestPersistence();
+  await refresh();
+  toast(`Imported ${result.added} note${result.added === 1 ? '' : 's'}`, 'success');
+}
+
+async function startEmpty() {
+  state.settings = await saveSettings({ vaultName: null, storePath: '', storeLabel: 'Vaultmarks (this browser)', obsidianLinks: false });
+  await requestPersistence();
+  await refresh();
+}
+
+async function promptImport() {
+  const result = await importFromFolder();
+  if (result.canceled) {
+    toast('No Markdown notes were chosen', 'info');
+    return;
+  }
+  toast(
+    `Imported ${result.added}${result.skipped > 0 ? `, skipped ${result.skipped}` : ''}`,
+    result.added > 0 ? 'success' : 'info',
+  );
+  await refresh();
 }
 
 function renderSettings() {
@@ -1659,8 +1696,18 @@ async function init() {
   });
   el('choose-folder').addEventListener('click', () => {
     // Setup is a one-time act best done in a durable tab: a folder picker can
-    // otherwise close the popup. The tab runs the picker in place.
-    if (tabView) chooseFolder();
+    // otherwise close the popup. The tab runs the picker in place. On Firefox
+    // there is no picker handle, so this imports the folder instead.
+    if (hasDirectoryPicker()) {
+      if (tabView) chooseFolder();
+      else openLibraryTab();
+      return;
+    }
+    if (tabView) setupFromFolder();
+    else openLibraryTab();
+  });
+  el('start-empty').addEventListener('click', () => {
+    if (tabView) startEmpty();
     else openLibraryTab();
   });
   el('reconnect-folder').addEventListener('click', () => {
@@ -1698,11 +1745,11 @@ async function init() {
     if (hasDirectoryPicker()) {
       showOnboarding();
     } else {
-      await chooseFolder();
-      if (state.settings?.storeLabel) {
-        await requestPersistence();
-        toast('Library ready — use Settings → Sync to import your vault.', 'info');
-      }
+      el('onboarding-message').textContent =
+        'Choose your Obsidian vault folder. Firefox keeps a copy here; use Sync to write changes back to the vault.';
+      el('choose-folder').textContent = 'Choose your Obsidian vault folder';
+      el('start-empty').hidden = false;
+      showOnboarding();
     }
     return;
   }

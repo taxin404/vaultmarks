@@ -210,8 +210,9 @@ npm run pack:firefox
 Or install the signed `.xpi` from `about:addons` (gear → **Install Add-on From
 File…**).
 
-- [ ] First open on Firefox shows an empty library, not a folder picker, and
-      **Settings → Sync** lists **Push to vault** and **Import folder**.
+- [ ] First open on Firefox shows **Choose your Obsidian vault folder**;
+      picking the vault imports its notes. **Settings → Sync** lists
+      **Push to vault** and **Import folder**.
 - [ ] **Import folder** on the test vault's `Bookmarks` folder adds the notes
       and nested collections; running Import again skips them (URL already
       present) and adds nothing.

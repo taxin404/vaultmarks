@@ -1090,3 +1090,16 @@ html.panel #list {
 .settings-sync h3 { margin: 0 0 6px; font-size: 0.95rem; }
 .settings-sync p { margin: 0 0 10px; }
 .settings-sync #sync-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* "Start with an empty library" link on the Firefox first-run panel */
+#start-empty {
+  margin-top: 10px;
+  padding: 4px 8px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+#start-empty:hover { color: var(--fg); }

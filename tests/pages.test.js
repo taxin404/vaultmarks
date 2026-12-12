@@ -20,6 +20,7 @@ test('library has no inline script or handlers and the wiring ids exist', async 
     'onboarding', 'reconnect', 'sidebar', 'all', 'collections', 'search', 'list', 'empty',
     'new-bookmark', 'new-blank', 'settings', 'detail',
     'sort', 'tag-filter', 'confirm', 'confirm-heading', 'confirm-message', 'confirm-yes', 'confirm-no',
+    'start-empty',
     'detail-title', 'detail-url', 'detail-description', 'detail-tags', 'detail-collection',
     'detail-collection-picker',
     'quick-add', 'quick-add-url', 'quick-add-submit', 'quick-add-cancel',
@@ -121,4 +122,12 @@ test('the Firefox popup sizes from body, not html, so its right edge is not clip
   const css = await read('extension/src/library/library.css');
   assert.match(css, /html\.panel body\s*\{[^}]*width:\s*780px/i);
   assert.match(css, /html\.panel body\s*\{[^}]*height:\s*600px/i);
+});
+
+test('Firefox first run asks for the vault folder and imports it', async () => {
+  const js = await read('extension/src/library/library.js');
+  assert.match(js, /function pickMarkdownEntries\(/);
+  assert.match(js, /async function setupFromFolder\(/);
+  assert.match(js, /async function startEmpty\(/);
+  assert.match(js, /el\('start-empty'\)\.addEventListener\('click'/);
 });

@@ -265,9 +265,10 @@ storage instead, and two actions in **Settings → Sync** move notes across the
 gap. Everything else — the panel, the tab, search, collections, editing,
 trash — works as on Chromium.
 
-**First run.** There is no folder to choose: the store is created inside the
-extension and the library opens empty. Use **Import folder** to bring in an
-existing vault (pick its `Bookmarks` folder).
+**First run.** Vaultmarks asks you to choose your Obsidian vault folder and
+imports its notes into Firefox's local storage (Firefox cannot write to the
+picked folder, so the copy lives here). Use **Import folder** again after
+editing in Obsidian, and **Push to vault** to write notes back.
 
 **Push to vault.** Writes every note as a `.md` file into the browser's
 download folder, rebuilding your collections as folders. Point Firefox's
