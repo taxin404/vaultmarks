@@ -63,6 +63,8 @@ export function icon(name) {
 }
 
 export function faviconUrl(pageUrl, size = 32) {
+  const permissions = api.runtime.getManifest()?.permissions ?? [];
+  if (!permissions.includes('favicon')) return '';
   return api.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${size}`);
 }
 
