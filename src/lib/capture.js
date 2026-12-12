@@ -1,3 +1,4 @@
+import { api } from './webext.js';
 import { domainOf, tagsFromText } from './notes.js';
 
 function collapse(value) {
@@ -611,7 +612,7 @@ const delay = (ms) => new Promise((resolve) => {
 });
 
 async function readPage(tabId) {
-  const results = await chrome.scripting.executeScript({ target: { tabId }, func: extractMeta });
+  const results = await api.scripting.executeScript({ target: { tabId }, func: extractMeta });
   const raw = results?.[0]?.result ?? null;
   if (!raw) return null;
   // Keep article/product JSON-LD as well as video data, and drop the
@@ -620,14 +621,14 @@ async function readPage(tabId) {
 }
 
 export async function captureActiveTab() {
-  const [found] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [found] = await api.tabs.query({ active: true, currentWindow: true });
   if (!found) throw new Error('unsupported');
 
   // Re-read the tab instead of trusting the object from the query: the popup
   // can stay open while the page navigates (YouTube autoplay, SPA links).
   let tab = found;
   try {
-    tab = await chrome.tabs.get(found.id);
+    tab = await api.tabs.get(found.id);
   } catch {
     // Keep the queried tab if get() is not available.
   }
@@ -654,7 +655,7 @@ export async function captureActiveTab() {
     // the new document instead of mixing the old metadata with a new URL.
     let latest = tab;
     try {
-      latest = await chrome.tabs.get(tab.id);
+      latest = await api.tabs.get(tab.id);
     } catch {
       // Keep the tab we already have.
     }
@@ -677,7 +678,7 @@ export async function captureActiveTab() {
     if (Date.now() - started >= budget || attempt === attempts - 1) break;
     await delay(250);
     try {
-      tab = await chrome.tabs.get(tab.id);
+      tab = await api.tabs.get(tab.id);
     } catch {
       // Keep the tab we already have.
     }

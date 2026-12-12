@@ -1,3 +1,4 @@
+import { api } from './webext.js';
 import { getLibraryTabId, setLibraryTabId } from './settings.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -62,17 +63,17 @@ export function icon(name) {
 }
 
 export function faviconUrl(pageUrl, size = 32) {
-  return chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${size}`);
+  return api.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=${size}`);
 }
 
 export async function openLibraryTab() {
-  const url = chrome.runtime.getURL('src/library/library.html?view=tab');
+  const url = api.runtime.getURL('src/library/library.html?view=tab');
   const storedId = await getLibraryTabId();
   if (storedId != null) {
     try {
-      const tab = await chrome.tabs.get(storedId);
+      const tab = await api.tabs.get(storedId);
       if (tab && (tab.url === undefined || tab.url.startsWith(url))) {
-        await chrome.tabs.update(storedId, { active: true });
+        await api.tabs.update(storedId, { active: true });
         return storedId;
       }
     } catch {
@@ -80,7 +81,7 @@ export async function openLibraryTab() {
     }
   }
 
-  const created = await chrome.tabs.create({ url });
+  const created = await api.tabs.create({ url });
   await setLibraryTabId(created.id);
   return created.id;
 }

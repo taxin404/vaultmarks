@@ -1,3 +1,4 @@
+import { api } from '../lib/webext.js';
 import { getSettings, saveSettings } from '../lib/settings.js';
 import {
   getStoredStore,
@@ -545,7 +546,7 @@ function messageFor(error) {
 
 function notifyChanged() {
   try {
-    chrome.runtime.sendMessage({ type: 'vault-changed' }).catch(() => {});
+    api.runtime.sendMessage({ type: 'vault-changed' }).catch(() => {});
   } catch {
     // No page is listening; nothing to notify.
   }
@@ -746,7 +747,7 @@ let quickAddBusy = false;
 
 async function activeTabUrl() {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
     return tab?.url && isSavableUrl(tab.url) ? tab.url : '';
   } catch {
     return '';
@@ -1202,7 +1203,7 @@ function renderSettings() {
       h('dt', { text: 'Skipped notes' }),
       h('dd', { text: String(state.skipped ?? 0) }),
       h('dt', { text: 'Version' }),
-      h('dd', { text: chrome.runtime.getManifest().version }),
+      h('dd', { text: api.runtime.getManifest().version }),
     ),
     h(
       'div',
@@ -1558,7 +1559,7 @@ async function init() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) scheduleRefresh(300);
   });
-  chrome.runtime.onMessage.addListener((message) => {
+  api.runtime.onMessage.addListener((message) => {
     if (message?.type === 'vault-changed') scheduleRefresh(300);
   });
 
