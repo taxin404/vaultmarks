@@ -1,5 +1,8 @@
 # Vaultmarks Firefox Port — Implementation Plan
 
+> **Layout note (2026-12-12):** the extension now lives under `extension/`
+> (one codebase, two manifests). Paths below predate that move.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make Vaultmarks run in Firefox as a faithful clone, storing notes in OPFS and adding an explicit Push-to-vault / Import-from-folder bridge, while leaving the Chromium build intact.

@@ -1,5 +1,8 @@
 # Vaultmarks — Firefox port design
 
+> **Layout note (2026-12-12):** the extension now lives under `extension/`
+> (one codebase, two manifests). Paths below predate that move.
+
 - **Date:** 2026-12-12
 - **Status:** draft for approval
 - **Branch:** `firefox` in `/home/taxin/Work/vaultmarks`

@@ -394,6 +394,10 @@ the same license.
 
 ## Repository layout
 
+Vaultmarks is three things: the **browser extension** (one codebase that builds
+Chromium and Firefox), the **Obsidian viewer**, and the **build tooling**. All
+the documentation is indexed in [`docs/README.md`](docs/README.md).
+
 | Path | Contents |
 | --- | --- |
 | `extension/` | The browser extension: one codebase that builds for Chromium and Firefox. |
